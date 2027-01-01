@@ -65,6 +65,12 @@ pub fn parse(raw: &[u8], options: &ParseOptions) -> Result<ParsedMessage, MimeEr
         .and_then(mail_parser::MessagePart::text_contents)
     {
         Some(raw_html) => {
+            if raw_html.len() > limits.max_html_bytes {
+                return Err(MimeError::HtmlTooLarge {
+                    size: raw_html.len(),
+                    limit: limits.max_html_bytes,
+                });
+            }
             let (sanitized, blocked) =
                 sanitize::sanitize_html(raw_html, &valid_cids, options.allow_remote_content);
             let stats = RenderStats {
@@ -138,12 +144,26 @@ fn extract_attachments(
     limits: &Limits,
 ) -> Result<Vec<Attachment>, MimeError> {
     let mut out = Vec::new();
+    let mut total_bytes = 0usize;
     for part in message.attachments() {
         let data = part.contents();
         if data.len() > limits.max_attachment_bytes {
             return Err(MimeError::AttachmentTooLarge {
                 size: data.len(),
                 limit: limits.max_attachment_bytes,
+            });
+        }
+        total_bytes =
+            total_bytes
+                .checked_add(data.len())
+                .ok_or(MimeError::TotalAttachmentsTooLarge {
+                    size: usize::MAX,
+                    limit: limits.max_total_attachment_bytes,
+                })?;
+        if total_bytes > limits.max_total_attachment_bytes {
+            return Err(MimeError::TotalAttachmentsTooLarge {
+                size: total_bytes,
+                limit: limits.max_total_attachment_bytes,
             });
         }
 

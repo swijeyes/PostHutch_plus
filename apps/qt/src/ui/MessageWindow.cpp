@@ -282,7 +282,14 @@ void MessageWindow::loadMessage(bool forceAllowRemote) {
             ViewerMessage vm;
             vm.id = msgId;
             vm.subject = obj.value(QStringLiteral("subject")).toString();
-            vm.fromDisplay = formatMessageAddressList(obj.value(QStringLiteral("from")).toArray());
+            const QJsonArray fromArr = obj.value(QStringLiteral("from")).toArray();
+            vm.fromDisplay = formatMessageAddressList(fromArr);
+            for (const QJsonValue &fv : fromArr) {
+                if (fv.toObject().value(QStringLiteral("suspicious_name")).toBool(false)) {
+                    vm.suspiciousFrom = true;
+                    break;
+                }
+            }
             vm.toDisplay = formatMessageAddressList(obj.value(QStringLiteral("to")).toArray());
             const QJsonValue dateVal = obj.value(QStringLiteral("date"));
             if (dateVal.isDouble()) {
@@ -290,8 +297,14 @@ void MessageWindow::loadMessage(bool forceAllowRemote) {
             }
             vm.documentHtml = obj.value(QStringLiteral("document_html")).toString();
 
-            const QJsonObject rcObj = obj.value(QStringLiteral("remote_content")).toObject();
-            vm.blockedRemoteImagesCount = rcObj.value(QStringLiteral("blocked")).toObject().value(QStringLiteral("count")).toInt(0);
+            const QJsonValue rcVal = obj.value(QStringLiteral("remote_content"));
+            if (rcVal.isObject()) {
+                vm.blockedRemoteImagesCount = rcVal.toObject().value(QStringLiteral("blocked")).toObject().value(QStringLiteral("count")).toInt(0);
+            } else if (rcVal.isString()) {
+                const QString rcs = rcVal.toString();
+                vm.remoteAllowed = (rcs == QLatin1String("allowed_for_message") ||
+                                    rcs == QLatin1String("allowed_for_sender"));
+            }
 
             const QJsonArray atts = obj.value(QStringLiteral("attachments")).toArray();
             for (int i = 0; i < atts.size(); ++i) {
@@ -301,7 +314,8 @@ void MessageWindow::loadMessage(bool forceAllowRemote) {
                 info.filename = a.value(QStringLiteral("filename")).toString();
                 info.contentType = a.value(QStringLiteral("content_type")).toString();
                 info.size = static_cast<quint64>(a.value(QStringLiteral("size")).toInteger());
-                info.risky = isRiskyFilename(info.filename);
+                info.risky = a.value(QStringLiteral("is_risky")).toBool(false) ||
+                             isRiskyFilename(info.filename);
                 vm.attachments.push_back(info);
             }
 

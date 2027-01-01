@@ -335,7 +335,10 @@ fn outgoing(
         reply_to: None,
         subject: d.subject.clone(),
         text_body: d.body.clone(),
-        html_body: d.html_body.clone(),
+        html_body: d
+            .html_body
+            .as_deref()
+            .map(posthutch_mime::sanitize_compose_html),
         in_reply_to: d.in_reply_to.clone(),
         references: d.references.clone(),
         attachments: attachments

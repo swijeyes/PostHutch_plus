@@ -21,3 +21,4 @@ serde_json = "1.0.150"
 tokio = { version = "1.54.1", features = ["rt-multi-thread"] }
 posthutch-core = { version = "1.0.0", path = "../posthutch-core" }
 posthutch-ffi = { version = "1.0.0", path = "../posthutch-ffi" }
+posthutch-mime = { version = "1.0.0", path = "../posthutch-mime" }

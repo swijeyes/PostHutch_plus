@@ -58,22 +58,6 @@ int main(int argc, char *argv[]) {
     const bool snapshotMode = parser.isSet(snapshotsOpt);
     const QString snapshotDir = parser.value(snapshotsOpt);
 
-    // Migrate QSettings from legacy XMailPlus preferences if Posthutch's
-    // own settings store is empty.
-    if (!snapshotMode) {
-        QSettings currentSettings;
-        if (currentSettings.allKeys().isEmpty()) {
-            const QSettings legacySettings(QStringLiteral("XMailPlus"), QStringLiteral("XMailPlus"));
-            const QStringList legacyKeys = legacySettings.allKeys();
-            for (const QString &key : legacyKeys) {
-                currentSettings.setValue(key, legacySettings.value(key));
-            }
-            if (!legacyKeys.isEmpty()) {
-                currentSettings.sync();
-            }
-        }
-    }
-
     auto findLegacyDataDir = []() -> QString {
         const QString genericData =
             QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
@@ -109,6 +93,46 @@ int main(int argc, char *argv[]) {
         }
     }
     QDir().mkpath(dataDir);
+
+    // Store all UI settings in a portable file inside Posthutch's own data
+    // directory (<dataDir>/Posthutch/Posthutch.ini) instead of macOS plist
+    // domains, so bundle ID or org-domain changes never orphan user settings.
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dataDir);
+
+    if (!snapshotMode) {
+        QSettings currentSettings;
+        const int schemaVer = currentSettings.value(QStringLiteral("settings_schema_version"), 0).toInt();
+        if (schemaVer < 1) {
+            // Migrate once from any previous native macOS plist / QSettings store,
+            // preferring the most recent Posthutch domain first.
+            const QList<QPair<QString, QString>> legacyDomains = {
+                { QStringLiteral("org.posthutch.desktop"), QStringLiteral("Posthutch") },
+                { QStringLiteral("org.example.xmailplus"), QStringLiteral("Posthutch") },
+                { QStringLiteral("org.example.xmailplus"), QStringLiteral("XMailPlus") },
+                { QStringLiteral("XMailPlus"), QStringLiteral("XMailPlus") },
+            };
+            for (const auto &dom : legacyDomains) {
+                const QSettings nativeLegacy(QSettings::NativeFormat, QSettings::UserScope, dom.first, dom.second);
+                const QStringList keys = nativeLegacy.allKeys();
+                if (!keys.isEmpty()) {
+                    for (const QString &key : keys) {
+                        if (!currentSettings.contains(key)) {
+                            currentSettings.setValue(key, nativeLegacy.value(key));
+                        }
+                    }
+                    // If we found a rich user store (e.g. theme + window/toolbar keys),
+                    // stop falling back to older legacy domains.
+                    if (keys.contains(QStringLiteral("appearance/theme")) ||
+                        keys.contains(QStringLiteral("appearance.theme"))) {
+                        break;
+                    }
+                }
+            }
+            currentSettings.setValue(QStringLiteral("settings_schema_version"), 1);
+            currentSettings.sync();
+        }
+    }
 
     // Apply initial theme palette and stylesheet.
     auto &tm = posthutch::ThemeManager::instance();

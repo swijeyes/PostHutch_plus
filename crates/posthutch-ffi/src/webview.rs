@@ -481,6 +481,31 @@ pub fn text_document(text: &str, scroller: BodyScroller) -> String {
     document(&format!("<pre>{}</pre>", escape(text)), false, scroller)
 }
 
+/// Builds a hardened Live Preview document for outgoing composed HTML.
+///
+/// Always sanitises `raw_html` via [`posthutch_mime::sanitize_compose_html`]
+/// first and wraps it with a strict Content-Security-Policy (`script-src 'none'`,
+/// `default-src 'none'`, `img-src cid: data:`, no remote fetches, no forms,
+/// no frames). Inline style attributes that survived `sanitize_compose_html`
+/// (which already strips `url()`, `@import`, `expression()`, etc.) are allowed
+/// for preview rendering.
+#[must_use]
+pub fn compose_preview_document(raw_html: &str) -> String {
+    let cleaned = posthutch_mime::sanitize_compose_html(raw_html);
+    let csp = "default-src 'none'; img-src cid: data:; style-src 'unsafe-inline'; \
+               script-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; \
+               font-src 'none'; media-src 'none'; connect-src 'none'; form-action 'none'; \
+               base-uri 'none'";
+    format!(
+        "<!DOCTYPE html><html><head>\
+         <meta http-equiv=\"Content-Security-Policy\" content=\"{csp}\">\
+         <meta charset=\"utf-8\">\
+         <meta name=\"referrer\" content=\"no-referrer\">\
+         <style>{BASE_CSS}</style>\
+         </head><body>{cleaned}</body></html>"
+    )
+}
+
 /// The WebView rules, exported so the Swift side can assert at runtime that
 /// its configuration matches the core's contract.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]

@@ -2,6 +2,8 @@
 #include "MacWindowChrome.h"
 
 #include <QApplication>
+#include <QColorDialog>
+#include <QFile>
 #include <QFontDialog>
 #include <QMessageBox>
 #include <QWidget>
@@ -9,7 +11,7 @@
 namespace posthutch {
 
 // ============================================================================
-// Non-macOS (Linux / X11 / Wayland) platform implementations
+// Non-macOS (Linux / Windows) platform implementations
 // ============================================================================
 
 void configureMacWindowChrome(QWidget *, bool) {}
@@ -25,15 +27,30 @@ QString MacContactEntry::displayFormatted() const {
     return QStringLiteral("%1 <%2>").arg(name.trimmed(), email.trimmed());
 }
 
+QPair<QString, QString> MacContactEntry::matchField(const QString &queryLower) const {
+    if (queryLower.isEmpty()) return {};
+    if (name.toLower().contains(queryLower)) return {QStringLiteral("Name"), name};
+    if (email.toLower().contains(queryLower)) return {QStringLiteral("Email"), email};
+    return {};
+}
+
 QVector<MacContactEntry> fetchMacContacts(bool, QString *statusOut) {
     if (statusOut) {
-        *statusOut = QStringLiteral("System contacts integration is only available on macOS.");
+        *statusOut = QStringLiteral("macOS Address Book integration is only available on macOS.");
     }
     return {};
 }
 
 QString macContactsAccessStatus() {
     return QStringLiteral("Unavailable");
+}
+
+void showMacAddressBookPanel(
+    std::function<void(const QString &, const QString &, const QString &)>) {
+    QMessageBox::information(
+        QApplication::activeWindow(),
+        QStringLiteral("Address Book"),
+        QStringLiteral("Native macOS Address Book integration is only available on macOS."));
 }
 
 void showMacFontPanel(const QFont &initialFont, std::function<void(const QFont &)> onFontChanged) {
@@ -50,6 +67,42 @@ void showMacFontPanel(const QFont &initialFont, std::function<void(const QFont &
 
 bool closeMacFontPanelIfOpen() {
     return false;
+}
+
+void showMacColorPanel(const QColor &initialColor, std::function<void(const QColor &)> onColorChanged) {
+    const QColor chosen = QColorDialog::getColor(
+        initialColor,
+        QApplication::activeWindow(),
+        QStringLiteral("Choose Color"));
+    if (chosen.isValid() && onColorChanged) {
+        onColorChanged(chosen);
+    }
+}
+
+void showMacSpellingPanel() {}
+
+bool applyMacQuarantineToFile(const QString &filePath, QString *errOut) {
+#ifdef Q_OS_WIN
+    QFile motw(filePath + QStringLiteral(":Zone.Identifier"));
+    if (motw.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        motw.write("[ZoneTransfer]\r\nZoneId=3\r\n");
+        motw.close();
+        return true;
+    }
+    if (errOut) {
+        *errOut = motw.errorString();
+    }
+    return false;
+#else
+    Q_UNUSED(filePath);
+    Q_UNUSED(errOut);
+    return true;
+#endif
+}
+
+bool isValidPdfMagic(const QByteArray &bytes) {
+    const qsizetype limit = qMin<qsizetype>(bytes.size(), 1024);
+    return bytes.left(limit).contains("%PDF-");
 }
 
 void showMacAboutPanel() {

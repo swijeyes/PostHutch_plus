@@ -9,6 +9,7 @@
 
 #include <QBuffer>
 #include <QClipboard>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QDialog>
 #include <QEvent>
@@ -29,8 +30,10 @@
 #include <QPrinter>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStackedLayout>
 #include <QStackedWidget>
+#include <QTextDocumentFragment>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -38,6 +41,8 @@
 #include <QWebEngineProfile>
 #include <QWebEngineScript>
 #include <QWebEngineSettings>
+#include <QWebEngineUrlRequestInfo>
+#include <QWebEngineUrlRequestInterceptor>
 #include <QWebEngineUrlRequestJob>
 #include <QWebEngineUrlSchemeHandler>
 #include <QWebEngineView>
@@ -90,6 +95,109 @@ private:
     CoreBridge *m_core = nullptr;
     qint64 *m_currentMessageId = nullptr;
 };
+
+class SafeWebEngineUrlRequestInterceptor : public QWebEngineUrlRequestInterceptor {
+public:
+    explicit SafeWebEngineUrlRequestInterceptor(const bool *remoteAllowedFlag, QObject *parent = nullptr)
+        : QWebEngineUrlRequestInterceptor(parent), m_remoteAllowed(remoteAllowedFlag) {}
+
+    void interceptRequest(QWebEngineUrlRequestInfo &info) override {
+        const QUrl url = info.requestUrl();
+        const QString scheme = url.scheme().toLower();
+
+        if (scheme == QLatin1String("cid") ||
+            scheme == QLatin1String("data") ||
+            scheme == QLatin1String("about")) {
+            return;
+        }
+
+        // Unconditionally block local file, ftp, websocket and unknown schemes.
+        if (scheme != QLatin1String("http") && scheme != QLatin1String("https")) {
+            info.block(true);
+            return;
+        }
+
+        // Block all remote subresource requests unless the user explicitly
+        // opted in for this message or sender.
+        if (!m_remoteAllowed || !(*m_remoteAllowed)) {
+            info.block(true);
+            return;
+        }
+
+        // Even when remote images are explicitly allowed, strip Cookie and
+        // Referer headers so senders cannot correlate sessions or leak context.
+        info.setHttpHeader(QByteArrayLiteral("Cookie"), QByteArray());
+        info.setHttpHeader(QByteArrayLiteral("Referer"), QByteArray());
+    }
+
+private:
+    const bool *m_remoteAllowed = nullptr;
+};
+
+QStringList analyzeLinkWarnings(const QUrl &url) {
+    QStringList warnings;
+    if (!url.userName().isEmpty() || !url.password().isEmpty()) {
+        warnings.append(QObject::tr("This link contains credentials before '@' — the real destination host is %1.")
+                            .arg(url.host()));
+    }
+    const QString host = url.host().toLower();
+    if (!host.isEmpty()) {
+        const QStringList labels = host.split(QLatin1Char('.'), Qt::SkipEmptyParts);
+        bool hasPunycode = false;
+        bool hasMixedScript = false;
+        for (const QString &lbl : labels) {
+            if (lbl.startsWith(QLatin1String("xn--"))) {
+                hasPunycode = true;
+            }
+            bool hasLatin = false;
+            bool hasCyrillic = false;
+            bool hasGreek = false;
+            for (const QChar ch : lbl) {
+                const ushort u = ch.unicode();
+                if ((u >= 0x41 && u <= 0x5A) || (u >= 0x61 && u <= 0x7A) || (u >= 0xC0 && u <= 0x24F)) {
+                    hasLatin = true;
+                } else if (u >= 0x400 && u <= 0x52F) {
+                    hasCyrillic = true;
+                } else if (u >= 0x370 && u <= 0x3FF) {
+                    hasGreek = true;
+                }
+            }
+            if ((hasLatin && hasCyrillic) || (hasLatin && hasGreek) || (hasCyrillic && hasGreek)) {
+                hasMixedScript = true;
+            }
+        }
+        if (hasPunycode) {
+            warnings.append(QObject::tr("Internationalised (punycode) domain — verify it is not imitating a trusted site."));
+        } else if (hasMixedScript) {
+            warnings.append(QObject::tr("Domain mixes alphabets (possible lookalike / homograph spoofing)."));
+        }
+
+        // Bare IP address check (IPv4, IPv6, or decimal integer IP).
+        const QString bare = host.startsWith(QLatin1Char('[')) && host.endsWith(QLatin1Char(']'))
+                                 ? host.mid(1, host.size() - 2)
+                                 : host;
+        bool allDigits = !bare.isEmpty();
+        for (const QChar ch : bare) {
+            if (!ch.isDigit()) { allDigits = false; break; }
+        }
+        bool isIpv4 = false;
+        if (labels.size() == 4) {
+            isIpv4 = true;
+            for (const QString &p : labels) {
+                bool ok = false;
+                int v = p.toInt(&ok);
+                if (!ok || v < 0 || v > 255) { isIpv4 = false; break; }
+            }
+        }
+        if (bare.contains(QLatin1Char(':')) || allDigits || isIpv4) {
+            warnings.append(QObject::tr("Destination is a raw IP address rather than a named domain."));
+        }
+    }
+    if (url.scheme().toLower() == QLatin1String("http")) {
+        warnings.append(QObject::tr("Unencrypted HTTP link (not HTTPS)."));
+    }
+    return warnings;
+}
 
 QPixmap makeExternalLinkGlobeBadge(ThemeChoice theme, bool dark, qreal dpr) {
     constexpr int kSize = 40;
@@ -284,7 +392,9 @@ bool confirmOpenExternalLink(QWidget *parent, const QUrl &url, const QString &sc
     domainLayout->setContentsMargins(12, 9, 10, 9);
     domainLayout->setSpacing(10);
 
-    const QString hostText = url.host().isEmpty() ? url.toDisplayString() : url.host();
+    QUrl safeDisplayUrl = url;
+    safeDisplayUrl.setUserInfo(QString());
+    const QString hostText = safeDisplayUrl.host().isEmpty() ? safeDisplayUrl.toDisplayString() : safeDisplayUrl.host();
     auto *hostLabel = new QLabel(hostText, domainBox);
     hostLabel->setObjectName(QStringLiteral("extLinkHost"));
     hostLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -323,8 +433,30 @@ bool confirmOpenExternalLink(QWidget *parent, const QUrl &url, const QString &sc
     domainLayout->addWidget(schemeBadge, 0, Qt::AlignRight | Qt::AlignVCenter);
     root->addWidget(domainBox);
 
+    // LinkSafety phishing / spoofing warnings
+    const QStringList linkWarnings = analyzeLinkWarnings(url);
+    if (!linkWarnings.isEmpty()) {
+        auto *warnBox = new QFrame(&dlg);
+        warnBox->setStyleSheet(QStringLiteral(
+            "QFrame { background: %1; border: 1px solid %2; border-radius: 6px; padding: 6px 8px; }")
+            .arg(dark ? QStringLiteral("#3D2415") : QStringLiteral("#FFF3E0"),
+                 dark ? QStringLiteral("#B45309") : QStringLiteral("#F59E0B")));
+        auto *wl = new QVBoxLayout(warnBox);
+        wl->setContentsMargins(8, 6, 8, 6);
+        wl->setSpacing(4);
+        for (const QString &w : linkWarnings) {
+            auto *wLbl = new QLabel(QStringLiteral("\u26A0 %1").arg(w), warnBox);
+            wLbl->setWordWrap(true);
+            wLbl->setStyleSheet(QStringLiteral(
+                "color: %1; font-size: 11px; font-weight: 600; background: transparent; border: none;")
+                .arg(dark ? QStringLiteral("#FCD34D") : QStringLiteral("#92400E")));
+            wl->addWidget(wLbl);
+        }
+        root->addWidget(warnBox);
+    }
+
     // Full scrollable URL box (never clips long tracking URLs)
-    const QString displayUrl = url.toDisplayString();
+    const QString displayUrl = safeDisplayUrl.toDisplayString();
     auto *urlEdit = new QPlainTextEdit(&dlg);
     urlEdit->setObjectName(QStringLiteral("extLinkUrlBox"));
     urlEdit->setReadOnly(true);
@@ -491,9 +623,12 @@ MessageViewer::MessageViewer(CoreBridge *core, QWidget *parent)
     msgLayout->addWidget(m_headerWidget);
 
     // Off-the-record WebEngine profile (no storage name) with hardened settings
+    // and a network-layer URL request interceptor for defense-in-depth.
     m_profile = new QWebEngineProfile(this);
     m_profile->setPersistentCookiesPolicy(QWebEngineProfile::NoPersistentCookies);
     m_profile->setHttpCacheType(QWebEngineProfile::NoCache);
+    m_profile->setUrlRequestInterceptor(
+        new SafeWebEngineUrlRequestInterceptor(&m_remoteAllowedFlag, m_profile));
     m_profile->installUrlSchemeHandler(
         QByteArrayLiteral("cid"),
         new CidSchemeHandler(m_core, &m_currentCidMessageId, m_profile));
@@ -581,6 +716,8 @@ void MessageViewer::showMessage(const ViewerMessage &msg) {
     m_hasMessage = true;
     m_currentMessage = msg;
     m_currentCidMessageId = msg.id;
+    m_remoteAllowedFlag = msg.remoteAllowed;
+    m_pdfPreviewOptIn = false;
     m_messagePane->setEnabled(true);
     m_stack->setCurrentWidget(m_messagePane);
     m_emptyPane->hide();
@@ -1034,6 +1171,19 @@ void MessageViewer::rebuildHeader() {
             chips->addStretch(1);
             vl->addLayout(chips);
         }
+        if (m_currentMessage.suspiciousFrom) {
+            auto *spoofBar = new QLabel(
+                tr("\u26A0 Sender display name contains a different email address — verify the real sender carefully."),
+                m_headerWidget);
+            spoofBar->setWordWrap(true);
+            spoofBar->setStyleSheet(QStringLiteral(
+                "background: %1; color: %2; border: 1px solid %3; border-radius: 6px; "
+                "padding: 5px 10px; font-size: 11.5px; font-weight: 600;")
+                .arg(dark ? QStringLiteral("#3D1E1E") : QStringLiteral("#FEE2E2"),
+                     dark ? QStringLiteral("#FCA5A5") : QStringLiteral("#991B1B"),
+                     dark ? QStringLiteral("#991B1B") : QStringLiteral("#F87171")));
+            vl->addWidget(spoofBar);
+        }
         if (m_currentMessage.blockedRemoteImagesCount > 0) {
             vl->addWidget(makeRemoteImagesBar());
         }
@@ -1138,6 +1288,20 @@ void MessageViewer::rebuildHeader() {
 
     vl->addLayout(grid);
 
+    if (m_currentMessage.suspiciousFrom) {
+        auto *spoofBar = new QLabel(
+            tr("\u26A0 Sender display name contains a different email address — verify the real sender carefully."),
+            m_headerWidget);
+        spoofBar->setWordWrap(true);
+        spoofBar->setStyleSheet(QStringLiteral(
+            "background: %1; color: %2; border: 1px solid %3; border-radius: 4px; "
+            "padding: 5px 10px; font-size: 11.5px; font-weight: 600;")
+            .arg(dark ? QStringLiteral("#3D1E1E") : QStringLiteral("#FEE2E2"),
+                 dark ? QStringLiteral("#FCA5A5") : QStringLiteral("#991B1B"),
+                 dark ? QStringLiteral("#991B1B") : QStringLiteral("#F87171")));
+        vl->addWidget(spoofBar);
+    }
+
     if (m_currentMessage.blockedRemoteImagesCount > 0) {
         vl->addWidget(makeRemoteImagesBar());
     }
@@ -1153,12 +1317,24 @@ void MessageViewer::renderDocumentHtml() {
     if (m_webView->page()) {
         m_webView->page()->setBackgroundColor(tokens.contentBg);
     }
-    QString fullHtml = wrapHtmlForTheme(m_currentMessage.documentHtml);
 
-    // Inline PDF previews (in addition to the header attachment strip).
-    // Rendered to PNG data URIs via CoreGraphics so the strict WebView CSP
-    // (script-src 'none'; object-src 'none'; img-src cid: data:) stays intact.
-    if (m_core && m_core->isOpen() && m_currentMessage.id > 0 && !m_currentMessage.attachments.isEmpty()) {
+    // Plain Text Only (Strict Security Mode): bypass HTML rendering entirely
+    // and show escaped plain text inside a CSP-locked <pre> document.
+    const bool plainTextOnly = QSettings().value(QStringLiteral("security/plainTextOnly"), false).toBool();
+    QString fullHtml;
+    if (plainTextOnly) {
+        const QString plain = QTextDocumentFragment::fromHtml(m_currentMessage.documentHtml).toPlainText();
+        fullHtml = wrapHtmlForTheme(
+            QStringLiteral("<pre style=\"white-space:pre-wrap;font:12.5px ui-monospace,Menlo,monospace;\">%1</pre>")
+                .arg(plain.toHtmlEscaped()));
+    } else {
+        fullHtml = wrapHtmlForTheme(m_currentMessage.documentHtml);
+    }
+
+    // Inline PDF rasterization is strictly opt-in (never zero-click on untrusted
+    // mail) and verifies %PDF- magic bytes before invoking CoreGraphics.
+    if (!plainTextOnly && m_pdfPreviewOptIn && m_core && m_core->isOpen() &&
+        m_currentMessage.id > 0 && !m_currentMessage.attachments.isEmpty()) {
         QString pdfSection;
         int renderedPdfCount = 0;
         for (const auto &att : m_currentMessage.attachments) {
@@ -1169,7 +1345,7 @@ void MessageViewer::renderDocumentHtml() {
                 continue;
             }
             const AttachmentData data = m_core->attachmentData(m_currentMessage.id, static_cast<uint32_t>(att.index));
-            if (!data.ok || data.data.isEmpty()) {
+            if (!data.ok || data.data.isEmpty() || !isValidPdfMagic(data.data)) {
                 continue;
             }
             int totalPages = 0;
@@ -1256,11 +1432,8 @@ QString MessageViewer::wrapHtmlForTheme(const QString &innerHtml) const {
         return innerHtml;
     }
 
-    return QStringLiteral(
-        "<!DOCTYPE html><html><head><meta charset='utf-8'>"
-        "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src cid: data:; style-src 'unsafe-inline';\">"
-        "<style>"
-        ":root { color-scheme: %6; }"
+    const QString css = QStringLiteral(
+        ":root { color-scheme: %5; }"
         "html, body {"
         "  margin: 0; padding: 18px 24px 24px %1px;"
         "  background: %2; color: %3;"
@@ -1269,14 +1442,25 @@ QString MessageViewer::wrapHtmlForTheme(const QString &innerHtml) const {
         "}"
         "p { margin: 0 0 13px 0; max-width: 580px; }"
         "a { color: %4; }"
+        "pre { white-space: pre-wrap; font: 12.5px ui-monospace, Menlo, monospace; margin: 0; }"
         "::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }"
-        "</style></head><body>%5</body></html>"
     ).arg(QString::number(padLeft),
           tokens.contentBg.name(QColor::HexRgb),
           tokens.text.name(QColor::HexRgb),
           tokens.accent.name(QColor::HexRgb),
-          innerHtml,
           colorScheme);
+
+    const QString styleHash = QString::fromLatin1(
+        QCryptographicHash::hash(css.toUtf8(), QCryptographicHash::Sha256).toBase64());
+
+    return QStringLiteral(
+        "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+        "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src cid: data:; "
+        "style-src 'sha256-%1'; script-src 'none'; object-src 'none'; frame-src 'none'; "
+        "connect-src 'none'; form-action 'none'; base-uri 'none';\">"
+        "<meta name='referrer' content='no-referrer'>"
+        "<style>%2</style></head><body>%3</body></html>"
+    ).arg(styleHash, css, innerHtml);
 }
 
 QString MessageViewer::initialsFromDisplay(const QString &fromDisplay) {

@@ -16,6 +16,10 @@ pub struct Limits {
     pub max_headers: usize,
     /// Maximum decoded size of any single attachment, in bytes.
     pub max_attachment_bytes: usize,
+    /// Maximum total decoded bytes across all attachments in one message.
+    pub max_total_attachment_bytes: usize,
+    /// Maximum raw HTML body size passed to the HTML sanitiser, in bytes.
+    pub max_html_bytes: usize,
 }
 
 impl Default for Limits {
@@ -29,6 +33,10 @@ impl Default for Limits {
             max_headers: 1_000,
             // 25 MiB per decoded attachment.
             max_attachment_bytes: 25 * 1024 * 1024,
+            // 50 MiB total decoded attachments across all parts.
+            max_total_attachment_bytes: 50 * 1024 * 1024,
+            // 4 MiB raw HTML body cap before running the HTML5 sanitiser.
+            max_html_bytes: 4 * 1024 * 1024,
         }
     }
 }

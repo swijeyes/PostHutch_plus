@@ -218,7 +218,10 @@ pub(crate) async fn message_body(
         .attachments
         .iter()
         .enumerate()
-        .filter(|(_, a)| webview::inline_mime_type(&a.content_type).is_some())
+        .filter(|(_, a)| {
+            webview::inline_mime_type(&a.content_type).is_some()
+                && posthutch_mime::sniff_inline_image_mime(&a.data).is_some()
+        })
         .filter(|(_, a)| {
             !a.content_id.as_deref().is_some_and(|cid| {
                 referenced.contains(&format!("cid:{}", cid.to_ascii_lowercase()))
@@ -337,15 +340,18 @@ pub(crate) fn inline_part(
     let message_id = validate::id("message_id", message_id)?;
     let cid = validate::content_id(content_id)?;
     let parsed = parsed_for(inner, message_id)?;
-    // A gallery image: resolved by attachment index (allow-listed types only).
+    // A gallery image: resolved by attachment index (allow-listed types AND
+    // verified raster image magic bytes only).
     if let Some(index) = cid
         .strip_prefix(webview::ATTACHMENT_CID_PREFIX)
         .and_then(|r| r.strip_suffix(webview::ATTACHMENT_CID_SUFFIX))
         .and_then(|n| n.parse::<usize>().ok())
     {
         return Ok(parsed.attachments.get(index).and_then(|a| {
-            webview::inline_mime_type(&a.content_type).map(|t| InlinePart {
-                mime_type: t.to_owned(),
+            let _declared = webview::inline_mime_type(&a.content_type)?;
+            let sniffed = posthutch_mime::sniff_inline_image_mime(&a.data)?;
+            Some(InlinePart {
+                mime_type: sniffed.to_owned(),
                 data: a.data.clone(),
             })
         }));
@@ -361,8 +367,10 @@ pub(crate) fn inline_part(
                 == Some(&cid)
         })
         .and_then(|a| {
-            webview::inline_mime_type(&a.content_type).map(|t| InlinePart {
-                mime_type: t.to_owned(),
+            let _declared = webview::inline_mime_type(&a.content_type)?;
+            let sniffed = posthutch_mime::sniff_inline_image_mime(&a.data)?;
+            Some(InlinePart {
+                mime_type: sniffed.to_owned(),
                 data: a.data.clone(),
             })
         }))

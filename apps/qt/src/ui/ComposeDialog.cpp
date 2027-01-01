@@ -26,6 +26,7 @@
 #include <QHideEvent>
 #include <QImage>
 #include <QImageReader>
+#include <QInputDialog>
 #include <QJsonArray>
 #include <QJsonValue>
 #include <QKeySequence>
@@ -43,6 +44,16 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QSettings>
+#include <QShortcut>
+#include <QSplitter>
+#include <QTextDocumentFragment>
+#include <QTextList>
+#include <QWebEnginePage>
+#include <QWebEngineProfile>
+#include <QWebEngineSettings>
+#include <QWebEngineUrlRequestInfo>
+#include <QWebEngineUrlRequestInterceptor>
+#include <QWebEngineView>
 #include <QShortcut>
 #include <QStringListModel>
 #include <QSyntaxHighlighter>
@@ -121,6 +132,7 @@ public:
 
     std::function<void(const QImage &)> onPastedImage;
     std::function<void(const QString &)> onDroppedFile;
+    std::function<QString(const QString &)> onSanitizePastedHtml;
 
 protected:
     void contextMenuEvent(QContextMenuEvent *event) override {
@@ -219,6 +231,20 @@ protected:
                     onPastedImage(img);
                     return;
                 }
+            }
+            // Security: sanitize pasted rich HTML through posthutch-mime so
+            // clipboard content cannot smuggle scripts, remote tracking pixels,
+            // PHP tags or dangerous CSS into the compose editor.
+            if (acceptRichText() && source->hasHtml() && onSanitizePastedHtml) {
+                const QString cleaned = onSanitizePastedHtml(source->html());
+                if (!cleaned.isEmpty()) {
+                    textCursor().insertHtml(cleaned);
+                    return;
+                }
+            }
+            if (!acceptRichText() && source->hasText()) {
+                textCursor().insertText(source->text());
+                return;
             }
         }
         QTextEdit::insertFromMimeData(source);
@@ -785,7 +811,9 @@ ComposeDialog::ComposeDialog(CoreBridge *core,
         }
 
         m_defaultFontFamily = qs.value(QLatin1String("composing/defaultFontFamily")).toString().trimmed();
-        m_defaultFontSize = qBound(9, qs.value(QLatin1String("composing/defaultFontSize"), 13).toInt(), 36);
+        m_defaultFontSize = qBound(8, qs.value(QLatin1String("composing/defaultFontSize"), 13).toInt(), 72);
+        m_defaultFontBold = qs.value(QLatin1String("composing/defaultFontBold"), false).toBool();
+        m_defaultFontItalic = qs.value(QLatin1String("composing/defaultFontItalic"), false).toBool();
         const int savedZoom = qs.value(QLatin1String("appearance/composeZoomPercent"), 0).toInt();
         m_composeZoomPercent = (savedZoom <= 0) ? automaticComposeZoomPercent() : qBound(50, savedZoom, 250);
     }
@@ -862,9 +890,16 @@ ComposeDialog::ComposeDialog(CoreBridge *core,
     toLbl->setFixedWidth(58);
     toLbl->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_toEdit = new QLineEdit(m_toRowWidget);
-    m_toEdit->setPlaceholderText(tr("recipient@example.com"));
+    m_toEdit->setPlaceholderText(tr("recipient@example.com (search Address Book by name, email, company, phone, notes…)"));
+    auto *toAddBtn = new QToolButton(m_toRowWidget);
+    toAddBtn->setText(QStringLiteral("+"));
+    toAddBtn->setToolTip(tr("Open macOS Address Book (\u2325\u2318A)"));
+    toAddBtn->setFixedSize(22, 22);
+    toAddBtn->setCursor(Qt::PointingHandCursor);
+    connect(toAddBtn, &QToolButton::clicked, this, &ComposeDialog::showContactsPopup);
     toRow->addWidget(toLbl);
     toRow->addWidget(m_toEdit, 1);
+    toRow->addWidget(toAddBtn, 0);
 
     // Cc row
     m_ccRowWidget = new QWidget(m_headerFrame);
@@ -937,10 +972,28 @@ ComposeDialog::ComposeDialog(CoreBridge *core,
     topStatusLay->addWidget(m_topZoomLabel, 0);
     root->addWidget(m_topStatusStrip);
 
+    // Format selector (Rich Text default, Plain Text, HTML) + word-processor formatting bar
+    buildFormattingBar();
+    root->addWidget(m_richFormatBar);
+    root->addWidget(m_htmlModeBar);
+
     // Rich-text body editor (supports per-selection fonts, inline images/media, and Voice Notes)
     auto *bodyEdit = new ComposeBodyEdit(this);
     bodyEdit->onPastedImage = [this](const QImage &img) { embedPastedImage(img); };
     bodyEdit->onDroppedFile = [this](const QString &path) { attachFile(path, true); };
+    bodyEdit->onSanitizePastedHtml = [this](const QString &rawHtml) -> QString {
+        if (!m_core || !m_core->isOpen()) {
+            return QTextDocumentFragment::fromHtml(rawHtml).toPlainText().toHtmlEscaped();
+        }
+        QJsonObject params;
+        params.insert(QStringLiteral("html"), rawHtml);
+        QString err;
+        const QJsonValue res = m_core->call(QStringLiteral("sanitize_compose_html"), params, &err);
+        if (err.isEmpty() && res.isObject()) {
+            return res.toObject().value(QStringLiteral("html")).toString();
+        }
+        return QTextDocumentFragment::fromHtml(rawHtml).toPlainText().toHtmlEscaped();
+    };
     m_bodyEdit = bodyEdit;
     m_bodyEdit->setFrameShape(QFrame::NoFrame);
     m_bodyEdit->setAcceptRichText(true);
@@ -954,7 +1007,10 @@ ComposeDialog::ComposeDialog(CoreBridge *core,
     m_bodyEdit->viewport()->setMouseTracking(true);
     m_bodyEdit->viewport()->installEventFilter(this);
 
-    root->addWidget(m_bodyEdit, 1);
+    m_editorSplitter = new QSplitter(Qt::Horizontal, this);
+    m_editorSplitter->setHandleWidth(4);
+    m_editorSplitter->addWidget(m_bodyEdit);
+    root->addWidget(m_editorSplitter, 1);
 
     // Bottom status bar (Modern Flat & Ultra Modern)
     m_bottomStatusBar = new QFrame(this);
@@ -1082,10 +1138,47 @@ ComposeDialog::ComposeDialog(CoreBridge *core,
     connect(m_bodyEdit, &QTextEdit::textChanged, this, [this]() {
         updateStatusCounter();
         markDirty();
+        if (m_composeFormat == ComposeFormat::Html && m_htmlPreviewView && m_htmlPreviewView->isVisible()) {
+            refreshHtmlLivePreview();
+        }
     });
-    connect(m_bodyEdit, &QTextEdit::cursorPositionChanged,
-            this, &ComposeDialog::syncCursorFormatForSegment);
+    connect(m_bodyEdit, &QTextEdit::cursorPositionChanged, this, [this]() {
+        syncCursorFormatForSegment();
+        updateFormattingButtonsFromCursor();
+        if (m_formatPainterArmed && m_composeFormat == ComposeFormat::RichText) {
+            QTextCursor c = m_bodyEdit->textCursor();
+            if (c.hasSelection()) {
+                c.setCharFormat(m_paintedCharFormat);
+                m_bodyEdit->setTextCursor(c);
+                m_formatPainterArmed = false;
+                if (m_painterBtn) m_painterBtn->setChecked(false);
+            }
+        }
+    });
     connect(&ThemeManager::instance(), &ThemeManager::appearanceChanged, this, &ComposeDialog::applyTheme);
+
+    // Keyboard shortcuts: Address Book (Opt+Cmd+A), Bold/Italic/Underline, Font Panel
+    auto *abShortcut = new QShortcut(QKeySequence(Qt::ALT | Qt::CTRL | Qt::Key_A), this);
+    connect(abShortcut, &QShortcut::activated, this, &ComposeDialog::showContactsPopup);
+    auto *boldSc = new QShortcut(QKeySequence::Bold, this);
+    connect(boldSc, &QShortcut::activated, this, [this]() {
+        if (m_composeFormat == ComposeFormat::RichText && m_boldBtn) m_boldBtn->click();
+    });
+    auto *italicSc = new QShortcut(QKeySequence::Italic, this);
+    connect(italicSc, &QShortcut::activated, this, [this]() {
+        if (m_composeFormat == ComposeFormat::RichText && m_italicBtn) m_italicBtn->click();
+    });
+    auto *underlineSc = new QShortcut(QKeySequence::Underline, this);
+    connect(underlineSc, &QShortcut::activated, this, [this]() {
+        if (m_composeFormat == ComposeFormat::RichText && m_underlineBtn) m_underlineBtn->click();
+    });
+
+    // Apply default compose format (Rich Text by default)
+    const QString savedFmt = QSettings().value(QStringLiteral("compose/defaultFormat"), QStringLiteral("rich")).toString();
+    ComposeFormat initialFmt = ComposeFormat::RichText;
+    if (savedFmt == QLatin1String("plain")) initialFmt = ComposeFormat::PlainText;
+    else if (savedFmt == QLatin1String("html")) initialFmt = ComposeFormat::Html;
+    setComposeFormat(initialFmt, false);
 
     applyTheme();
     applyBodyBaseFont();
@@ -1400,7 +1493,8 @@ void ComposeDialog::rebuildToolbarControls() {
             });
             addItemWidget(m_bccToggleBtn);
         } else if (id == QLatin1String("contacts")) {
-            m_contactsBtn = makeButton(tr("Contacts"), ToolbarIconId::Contacts);
+            m_contactsBtn = makeButton(tr("Address Book"), ToolbarIconId::Contacts);
+            m_contactsBtn->setToolTip(tr("Open macOS Address Book (\u2325\u2318A)"));
             connect(m_contactsBtn, &QToolButton::clicked, this, &ComposeDialog::showContactsPopup);
             addItemWidget(m_contactsBtn);
         } else if (id == QLatin1String("fonts")) {
@@ -1507,7 +1601,7 @@ void ComposeDialog::openCustomizeToolbar() {
         { QStringLiteral("voice"), tr("Voice Notes"), IconSet::toolbarIcon(ToolbarIconId::VoiceLips, s.theme, s.iconStyle, dark, 18) },
         { QStringLiteral("cc"), tr("Add Cc"), IconSet::toolbarIcon(ToolbarIconId::AddCc, s.theme, s.iconStyle, dark, 18) },
         { QStringLiteral("bcc"), tr("Add Bcc"), IconSet::toolbarIcon(ToolbarIconId::AddBcc, s.theme, s.iconStyle, dark, 18) },
-        { QStringLiteral("contacts"), tr("Contacts"), IconSet::toolbarIcon(ToolbarIconId::Contacts, s.theme, s.iconStyle, dark, 18) },
+        { QStringLiteral("contacts"), tr("Address Book"), IconSet::toolbarIcon(ToolbarIconId::Contacts, s.theme, s.iconStyle, dark, 18) },
         { QStringLiteral("fonts"), tr("Fonts"), IconSet::toolbarIcon(ToolbarIconId::Fonts, s.theme, s.iconStyle, dark, 18) },
         { QStringLiteral("save"), tr("Save Draft"), IconSet::toolbarIcon(ToolbarIconId::SaveDraft, s.theme, s.iconStyle, dark, 18) },
     };
@@ -1886,24 +1980,55 @@ void ComposeDialog::rebuildAttachmentChips() {
 
 void ComposeDialog::refreshContactsCompleter(bool promptForAccess) {
     QString status;
-    const auto contacts = fetchMacContacts(promptForAccess, &status);
+    m_cachedContacts = fetchMacContacts(promptForAccess, &status);
     QStringList suggestions;
-    suggestions.reserve(contacts.size());
-    for (const auto &ct : contacts) {
+    suggestions.reserve(m_cachedContacts.size());
+    for (const auto &ct : m_cachedContacts) {
         const QString name = ct.name.trimmed();
         const QString email = ct.email.trimmed();
         if (email.isEmpty()) continue;
-        suggestions.append(!name.isEmpty() ? QStringLiteral("%1 <%2>").arg(name, email) : email);
+        QString entry = !name.isEmpty() ? QStringLiteral("%1 <%2>").arg(name, email) : email;
+        // Append non-empty vCard metadata so QCompleter matches on company,
+        // department, nickname, phone, city or notes as you type; the activated
+        // handler strips the trailing metadata suffix before inserting.
+        QStringList meta;
+        if (!ct.organization.isEmpty()) meta << ct.organization;
+        if (!ct.department.isEmpty()) meta << ct.department;
+        if (!ct.nickname.isEmpty()) meta << ct.nickname;
+        if (!ct.phones.isEmpty()) meta << ct.phones.first();
+        if (!ct.notes.isEmpty()) meta << ct.notes.left(48);
+        if (!meta.isEmpty()) {
+            entry += QStringLiteral("  \u2014 ") + meta.join(QStringLiteral(" \u00B7 "));
+        }
+        suggestions.append(entry);
     }
     if (suggestions.isEmpty()) return;
+
+    auto stripMetaSuffix = [](QLineEdit *edit) {
+        if (!edit) return;
+        const QString text = edit->text();
+        const qsizetype sep = text.indexOf(QStringLiteral("  \u2014 "));
+        if (sep > 0) {
+            edit->setText(text.left(sep).trimmed());
+        }
+    };
 
     if (!m_contactsCompleter) {
         m_contactsCompleter = new QCompleter(this);
         m_contactsCompleter->setCaseSensitivity(Qt::CaseInsensitive);
         m_contactsCompleter->setFilterMode(Qt::MatchContains);
+        m_contactsCompleter->setMaxVisibleItems(10);
         m_toEdit->setCompleter(m_contactsCompleter);
         m_ccEdit->setCompleter(m_contactsCompleter);
         m_bccEdit->setCompleter(m_contactsCompleter);
+        connect(m_contactsCompleter, QOverload<const QString &>::of(&QCompleter::activated),
+                this, [this, stripMetaSuffix](const QString &) {
+                    QTimer::singleShot(0, this, [this, stripMetaSuffix]() {
+                        stripMetaSuffix(m_toEdit);
+                        stripMetaSuffix(m_ccEdit);
+                        stripMetaSuffix(m_bccEdit);
+                    });
+                });
     }
     m_contactsCompleter->setModel(new QStringListModel(suggestions, m_contactsCompleter));
 }
@@ -1918,122 +2043,28 @@ void ComposeDialog::appendRecipient(QLineEdit *field, const QString &name, const
 }
 
 void ComposeDialog::showContactsPopup() {
-    QString status;
-    const auto contacts = fetchMacContacts(true, &status);
-    if (!contacts.isEmpty()) {
-        refreshContactsCompleter(false);
-    }
-
-    const auto &s = ThemeManager::instance().settings();
-    const bool dark = ThemeManager::instance().isDark();
-    const ColorTokens c = colorTokens(s.theme, dark);
-
-    auto *popup = new QFrame(this, Qt::Popup | Qt::FramelessWindowHint);
-    popup->setAttribute(Qt::WA_DeleteOnClose);
-    popup->setFixedSize(360, 380);
-    popup->setStyleSheet(
-        QStringLiteral("QFrame { background: %1; border: 1px solid %2; border-radius: 10px; }")
-            .arg(qssColor(c.contentBg))
-            .arg(qssColor(c.border)));
-
-    auto *lay = new QVBoxLayout(popup);
-    lay->setContentsMargins(10, 10, 10, 10);
-    lay->setSpacing(8);
-
-    auto *titleLbl = new QLabel(tr("System Contacts"), popup);
-    titleLbl->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: 600; color: %1; border: none;").arg(qssColor(c.text)));
-    lay->addWidget(titleLbl);
-
-    auto *searchEdit = new QLineEdit(popup);
-    searchEdit->setPlaceholderText(tr("Search contacts\u2026"));
-    lay->addWidget(searchEdit);
-
-    auto *scroll = new QScrollArea(popup);
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    auto *listContainer = new QWidget(scroll);
-    auto *listLay = new QVBoxLayout(listContainer);
-    listLay->setContentsMargins(0, 0, 0, 0);
-    listLay->setSpacing(4);
-    scroll->setWidget(listContainer);
-    lay->addWidget(scroll, 1);
-
-    auto rebuildList = [this, contacts, status, listContainer, listLay, &c](const QString &filter) {
-        clearLayoutItems(listLay);
-        const QString q = filter.trimmed().toLower();
-        int shown = 0;
-
-        for (const auto &ct : contacts) {
-            const QString name = ct.name.trimmed();
-            const QString email = ct.email.trimmed();
-            if (email.isEmpty()) continue;
-            if (!q.isEmpty() && !name.toLower().contains(q) && !email.toLower().contains(q)) {
-                continue;
+    refreshContactsCompleter(false);
+    showMacAddressBookPanel([this](const QString &field, const QString &name, const QString &email) {
+        if (field == QLatin1String("cc")) {
+            if (!m_ccVisible) {
+                m_ccVisible = true;
+                if (m_ccToggleBtn) m_ccToggleBtn->setChecked(true);
+                updateCcBccVisibility();
             }
-            ++shown;
-
-            auto *row = new QFrame(listContainer);
-            row->setStyleSheet(
-                QStringLiteral("QFrame { background: transparent; border: none; border-bottom: 1px solid %1; }")
-                    .arg(qssColor(c.hairline)));
-            auto *rowLay = new QHBoxLayout(row);
-            rowLay->setContentsMargins(4, 4, 4, 4);
-            rowLay->setSpacing(6);
-
-            auto *infoCol = new QVBoxLayout();
-            infoCol->setSpacing(1);
-            auto *nLbl = new QLabel(name.isEmpty() ? email : name, row);
-            nLbl->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: 500; color: %1; border: none;").arg(qssColor(c.text)));
-            auto *eLbl = new QLabel(email, row);
-            eLbl->setStyleSheet(QStringLiteral("font-size: 10.5px; color: %1; border: none;").arg(qssColor(c.dim)));
-            infoCol->addWidget(nLbl);
-            infoCol->addWidget(eLbl);
-            rowLay->addLayout(infoCol, 1);
-
-            auto *toBtn = new QPushButton(tr("+ To"), row);
-            toBtn->setFixedHeight(22);
-            auto *ccBtn = new QPushButton(tr("+ Cc"), row);
-            ccBtn->setFixedHeight(22);
-            connect(toBtn, &QPushButton::clicked, this, [this, name, email]() {
-                appendRecipient(m_toEdit, name, email);
-            });
-            connect(ccBtn, &QPushButton::clicked, this, [this, name, email]() {
-                if (!m_ccVisible) {
-                    m_ccVisible = true;
-                    if (m_ccToggleBtn) {
-                        m_ccToggleBtn->setChecked(true);
-                    }
-                    updateCcBccVisibility();
-                }
-                appendRecipient(m_ccEdit, name, email);
-            });
-            rowLay->addWidget(toBtn);
-            rowLay->addWidget(ccBtn);
-            listLay->addWidget(row);
+            appendRecipient(m_ccEdit, name, email);
+        } else if (field == QLatin1String("bcc")) {
+            if (!m_bccVisible) {
+                m_bccVisible = true;
+                if (m_bccToggleBtn) m_bccToggleBtn->setChecked(true);
+                updateCcBccVisibility();
+            }
+            appendRecipient(m_bccEdit, name, email);
+        } else {
+            appendRecipient(m_toEdit, name, email);
         }
-
-        if (shown == 0) {
-            const QString msg = contacts.isEmpty()
-                                    ? (status.isEmpty() ? tr("No contacts found.") : status)
-                                    : tr("No matching contacts.");
-            auto *emptyLbl = new QLabel(msg, listContainer);
-            emptyLbl->setWordWrap(true);
-            emptyLbl->setAlignment(Qt::AlignCenter);
-            emptyLbl->setStyleSheet(QStringLiteral("font-size: 12px; color: %1; padding: 18px; border: none;").arg(qssColor(c.dim)));
-            listLay->addWidget(emptyLbl);
-        }
-        listLay->addStretch(1);
-    };
-
-    rebuildList(QString());
-    connect(searchEdit, &QLineEdit::textChanged, popup, rebuildList);
-
-    const QPoint anchor = m_contactsBtn
-                              ? m_contactsBtn->mapToGlobal(QPoint(0, m_contactsBtn->height() + 4))
-                              : mapToGlobal(QPoint(width() / 2 - 180, 64));
-    popup->move(anchor);
-    popup->show();
-    searchEdit->setFocus();
+        markDirty();
+        updateSendButtonState();
+    });
 }
 
 int ComposeDialog::automaticComposeZoomPercent() const {
@@ -2052,6 +2083,8 @@ void ComposeDialog::applyBodyBaseFont() {
     }
     const qreal scaledPt = std::max<qreal>(6.0, m_defaultFontSize * (static_cast<qreal>(m_composeZoomPercent) / 100.0));
     base.setPointSizeF(scaledPt);
+    base.setBold(m_defaultFontBold);
+    base.setItalic(m_defaultFontItalic);
     m_bodyEdit->setFont(base);
     m_bodyEdit->document()->setDefaultFont(base);
 
@@ -2066,6 +2099,8 @@ void ComposeDialog::applyBodyBaseFont() {
         fontCss += QStringLiteral("font-family: \"%1\"; ").arg(safeFamily);
     }
     fontCss += QStringLiteral("font-size: %1pt; ").arg(QString::number(scaledPt, 'f', 1));
+    if (m_defaultFontBold) fontCss += QStringLiteral("font-weight: bold; ");
+    if (m_defaultFontItalic) fontCss += QStringLiteral("font-style: italic; ");
     m_bodyEdit->setStyleSheet(
         QStringLiteral("QTextEdit { background: %1; color: %2; %3 padding: 10px 14px; border: none; %4 }")
             .arg(qssColor(c.contentBg))
@@ -2080,6 +2115,605 @@ void ComposeDialog::applyBodyBaseFont() {
 void ComposeDialog::zoomInBody() {
     m_composeZoomPercent = qBound(50, m_composeZoomPercent + 10, 250);
     applyBodyBaseFont();
+}
+
+namespace {
+class ComposePreviewInterceptor : public QWebEngineUrlRequestInterceptor {
+public:
+    explicit ComposePreviewInterceptor(QObject *parent = nullptr)
+        : QWebEngineUrlRequestInterceptor(parent) {}
+    void interceptRequest(QWebEngineUrlRequestInfo &info) override {
+        const QString scheme = info.requestUrl().scheme().toLower();
+        if (scheme != QLatin1String("about") &&
+            scheme != QLatin1String("data") &&
+            scheme != QLatin1String("cid")) {
+            info.block(true);
+        }
+    }
+};
+} // namespace
+
+void ComposeDialog::buildFormattingBar() {
+    m_richFormatBar = new QFrame(this);
+    m_richFormatBar->setObjectName(QStringLiteral("composeRichFormatBar"));
+    auto *lay = new QHBoxLayout(m_richFormatBar);
+    lay->setContentsMargins(10, 4, 10, 4);
+    lay->setSpacing(4);
+
+    // Format mode selector (Rich Text [default], Plain Text, HTML)
+    auto *fmtLbl = new QLabel(tr("Format:"), m_richFormatBar);
+    fmtLbl->setStyleSheet(QStringLiteral("font-size: 11px; font-weight: 600;"));
+    m_formatCombo = new QComboBox(m_richFormatBar);
+    m_formatCombo->addItem(tr("Rich Text"), static_cast<int>(ComposeFormat::RichText));
+    m_formatCombo->addItem(tr("Plain Text"), static_cast<int>(ComposeFormat::PlainText));
+    m_formatCombo->addItem(tr("HTML"), static_cast<int>(ComposeFormat::Html));
+    m_formatCombo->setFixedHeight(24);
+    connect(m_formatCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int idx) {
+        const auto target = static_cast<ComposeFormat>(m_formatCombo->itemData(idx).toInt());
+        if (target != m_composeFormat) {
+            setComposeFormat(target, true);
+        }
+    });
+    lay->addWidget(fmtLbl);
+    lay->addWidget(m_formatCombo);
+
+    auto makeFmtBtn = [this](const QString &text, const QString &tip, bool checkable = false) {
+        auto *b = new QToolButton(m_richFormatBar);
+        b->setText(text);
+        b->setToolTip(tip);
+        b->setCheckable(checkable);
+        b->setFixedHeight(24);
+        b->setMinimumWidth(26);
+        b->setFocusPolicy(Qt::NoFocus);
+        return b;
+    };
+
+    // Paragraph style presets
+    m_paraStyleCombo = new QComboBox(m_richFormatBar);
+    m_paraStyleCombo->addItems({
+        tr("Body"),
+        tr("Heading 1"),
+        tr("Heading 2"),
+        tr("Heading 3"),
+        tr("Block Quote"),
+        tr("Code"),
+    });
+    m_paraStyleCombo->setFixedHeight(24);
+    m_paraStyleCombo->setToolTip(tr("Paragraph Style"));
+    connect(m_paraStyleCombo, qOverload<int>(&QComboBox::activated),
+            this, &ComposeDialog::applyParagraphStyle);
+    lay->addWidget(m_paraStyleCombo);
+
+    // Character formatting
+    m_boldBtn = makeFmtBtn(QStringLiteral("B"), tr("Bold (\u2318B)"), true);
+    QFont bf = m_boldBtn->font(); bf.setBold(true); m_boldBtn->setFont(bf);
+    connect(m_boldBtn, &QToolButton::clicked, this, [this](bool on) {
+        QTextCharFormat f; f.setFontWeight(on ? QFont::Bold : QFont::Normal);
+        m_bodyEdit->mergeCurrentCharFormat(f);
+        m_bodyEdit->setFocus();
+    });
+    lay->addWidget(m_boldBtn);
+
+    m_italicBtn = makeFmtBtn(QStringLiteral("I"), tr("Italic (\u2318I)"), true);
+    QFont itf = m_italicBtn->font(); itf.setItalic(true); m_italicBtn->setFont(itf);
+    connect(m_italicBtn, &QToolButton::clicked, this, [this](bool on) {
+        QTextCharFormat f; f.setFontItalic(on);
+        m_bodyEdit->mergeCurrentCharFormat(f);
+        m_bodyEdit->setFocus();
+    });
+    lay->addWidget(m_italicBtn);
+
+    m_underlineBtn = makeFmtBtn(QStringLiteral("U"), tr("Underline (\u2318U)"), true);
+    QFont uf = m_underlineBtn->font(); uf.setUnderline(true); m_underlineBtn->setFont(uf);
+    connect(m_underlineBtn, &QToolButton::clicked, this, [this](bool on) {
+        QTextCharFormat f; f.setFontUnderline(on);
+        m_bodyEdit->mergeCurrentCharFormat(f);
+        m_bodyEdit->setFocus();
+    });
+    lay->addWidget(m_underlineBtn);
+
+    m_strikeBtn = makeFmtBtn(QStringLiteral("S"), tr("Strikethrough"), true);
+    QFont sf = m_strikeBtn->font(); sf.setStrikeOut(true); m_strikeBtn->setFont(sf);
+    connect(m_strikeBtn, &QToolButton::clicked, this, [this](bool on) {
+        QTextCharFormat f; f.setFontStrikeOut(on);
+        m_bodyEdit->mergeCurrentCharFormat(f);
+        m_bodyEdit->setFocus();
+    });
+    lay->addWidget(m_strikeBtn);
+
+    m_supBtn = makeFmtBtn(QStringLiteral("x\u00B2"), tr("Superscript"), true);
+    connect(m_supBtn, &QToolButton::clicked, this, [this](bool on) {
+        if (on && m_subBtn) m_subBtn->setChecked(false);
+        QTextCharFormat f;
+        f.setVerticalAlignment(on ? QTextCharFormat::AlignSuperScript : QTextCharFormat::AlignNormal);
+        m_bodyEdit->mergeCurrentCharFormat(f);
+        m_bodyEdit->setFocus();
+    });
+    lay->addWidget(m_supBtn);
+
+    m_subBtn = makeFmtBtn(QStringLiteral("x\u2082"), tr("Subscript"), true);
+    connect(m_subBtn, &QToolButton::clicked, this, [this](bool on) {
+        if (on && m_supBtn) m_supBtn->setChecked(false);
+        QTextCharFormat f;
+        f.setVerticalAlignment(on ? QTextCharFormat::AlignSubScript : QTextCharFormat::AlignNormal);
+        m_bodyEdit->mergeCurrentCharFormat(f);
+        m_bodyEdit->setFocus();
+    });
+    lay->addWidget(m_subBtn);
+
+    // Native macOS Color Panels
+    m_textColorBtn = makeFmtBtn(QStringLiteral("A\u25A0"), tr("Text Color (macOS Colors Panel)"));
+    connect(m_textColorBtn, &QToolButton::clicked, this, &ComposeDialog::openTextColorPanel);
+    lay->addWidget(m_textColorBtn);
+
+    m_bgColorBtn = makeFmtBtn(QStringLiteral("Hi"), tr("Highlight Color (macOS Colors Panel)"));
+    connect(m_bgColorBtn, &QToolButton::clicked, this, &ComposeDialog::openHighlightColorPanel);
+    lay->addWidget(m_bgColorBtn);
+
+    // Paragraph alignment
+    m_alignLeftBtn = makeFmtBtn(QStringLiteral("\u2261L"), tr("Align Left"), true);
+    connect(m_alignLeftBtn, &QToolButton::clicked, this, [this]() {
+        m_bodyEdit->setAlignment(Qt::AlignLeft); updateFormattingButtonsFromCursor(); m_bodyEdit->setFocus();
+    });
+    m_alignCenterBtn = makeFmtBtn(QStringLiteral("\u2261C"), tr("Align Center"), true);
+    connect(m_alignCenterBtn, &QToolButton::clicked, this, [this]() {
+        m_bodyEdit->setAlignment(Qt::AlignHCenter); updateFormattingButtonsFromCursor(); m_bodyEdit->setFocus();
+    });
+    m_alignRightBtn = makeFmtBtn(QStringLiteral("\u2261R"), tr("Align Right"), true);
+    connect(m_alignRightBtn, &QToolButton::clicked, this, [this]() {
+        m_bodyEdit->setAlignment(Qt::AlignRight); updateFormattingButtonsFromCursor(); m_bodyEdit->setFocus();
+    });
+    m_alignJustifyBtn = makeFmtBtn(QStringLiteral("\u2261J"), tr("Justify"), true);
+    connect(m_alignJustifyBtn, &QToolButton::clicked, this, [this]() {
+        m_bodyEdit->setAlignment(Qt::AlignJustify); updateFormattingButtonsFromCursor(); m_bodyEdit->setFocus();
+    });
+    lay->addWidget(m_alignLeftBtn);
+    lay->addWidget(m_alignCenterBtn);
+    lay->addWidget(m_alignRightBtn);
+    lay->addWidget(m_alignJustifyBtn);
+
+    // Lists & Indentation
+    m_bulletListBtn = makeFmtBtn(QStringLiteral("\u2022\u2261"), tr("Bulleted List"), true);
+    connect(m_bulletListBtn, &QToolButton::clicked, this, &ComposeDialog::toggleBulletList);
+    lay->addWidget(m_bulletListBtn);
+
+    m_numberListBtn = makeFmtBtn(QStringLiteral("1.\u2261"), tr("Numbered List"), true);
+    connect(m_numberListBtn, &QToolButton::clicked, this, &ComposeDialog::toggleNumberedList);
+    lay->addWidget(m_numberListBtn);
+
+    m_outdentBtn = makeFmtBtn(QStringLiteral("\u21E4"), tr("Decrease Indent"));
+    connect(m_outdentBtn, &QToolButton::clicked, this, [this]() { changeIndent(-1); });
+    lay->addWidget(m_outdentBtn);
+
+    m_indentBtn = makeFmtBtn(QStringLiteral("\u21E5"), tr("Increase Indent"));
+    connect(m_indentBtn, &QToolButton::clicked, this, [this]() { changeIndent(1); });
+    lay->addWidget(m_indentBtn);
+
+    m_lineSpacingCombo = new QComboBox(m_richFormatBar);
+    m_lineSpacingCombo->addItem(tr("1.0\u00D7"), 1.0);
+    m_lineSpacingCombo->addItem(tr("1.15\u00D7"), 1.15);
+    m_lineSpacingCombo->addItem(tr("1.5\u00D7"), 1.5);
+    m_lineSpacingCombo->addItem(tr("2.0\u00D7"), 2.0);
+    m_lineSpacingCombo->setCurrentIndex(1);
+    m_lineSpacingCombo->setFixedHeight(24);
+    m_lineSpacingCombo->setToolTip(tr("Line Spacing"));
+    connect(m_lineSpacingCombo, qOverload<int>(&QComboBox::activated), this, [this](int idx) {
+        applyLineSpacing(m_lineSpacingCombo->itemData(idx).toDouble());
+    });
+    lay->addWidget(m_lineSpacingCombo);
+
+    // Link, HR, Format Painter, Clear Formatting, Spelling Panel
+    m_linkBtn = makeFmtBtn(QStringLiteral("Link"), tr("Insert Link (http/https/mailto)"));
+    connect(m_linkBtn, &QToolButton::clicked, this, &ComposeDialog::insertLinkDialog);
+    lay->addWidget(m_linkBtn);
+
+    m_hrBtn = makeFmtBtn(QStringLiteral("\u2014"), tr("Insert Horizontal Rule"));
+    connect(m_hrBtn, &QToolButton::clicked, this, &ComposeDialog::insertHorizontalRule);
+    lay->addWidget(m_hrBtn);
+
+    m_painterBtn = makeFmtBtn(QStringLiteral("Paint"), tr("Format Painter (copy selection formatting)"), true);
+    connect(m_painterBtn, &QToolButton::clicked, this, &ComposeDialog::toggleFormatPainter);
+    lay->addWidget(m_painterBtn);
+
+    m_clearFmtBtn = makeFmtBtn(QStringLiteral("Tx"), tr("Clear Formatting"));
+    connect(m_clearFmtBtn, &QToolButton::clicked, this, &ComposeDialog::clearFormatting);
+    lay->addWidget(m_clearFmtBtn);
+
+    m_spellBtn = makeFmtBtn(QStringLiteral("ABC\u2713"), tr("Spelling & Grammar (macOS Panel)"));
+    connect(m_spellBtn, &QToolButton::clicked, this, []() { showMacSpellingPanel(); });
+    lay->addWidget(m_spellBtn);
+
+    lay->addStretch(1);
+
+    // HTML Source mode helper bar (hidden unless HTML mode is active)
+    m_htmlModeBar = new QFrame(this);
+    m_htmlModeBar->setObjectName(QStringLiteral("composeHtmlModeBar"));
+    auto *hLay = new QHBoxLayout(m_htmlModeBar);
+    hLay->setContentsMargins(10, 4, 10, 4);
+    hLay->setSpacing(8);
+    auto *htmlInfo = new QLabel(tr("HTML Source Mode — scripts, event handlers, PHP tags and CSS url() are automatically stripped."), m_htmlModeBar);
+    htmlInfo->setStyleSheet(QStringLiteral("font-size: 11px;"));
+    m_htmlPreviewToggleBtn = new QPushButton(tr("Show Hardened Live Preview"), m_htmlModeBar);
+    m_htmlPreviewToggleBtn->setCheckable(true);
+    m_htmlPreviewToggleBtn->setFixedHeight(22);
+    connect(m_htmlPreviewToggleBtn, &QPushButton::toggled, this, &ComposeDialog::toggleHtmlLivePreview);
+    hLay->addWidget(htmlInfo, 1);
+    hLay->addWidget(m_htmlPreviewToggleBtn);
+    m_htmlModeBar->setVisible(false);
+}
+
+void ComposeDialog::setComposeFormat(ComposeFormat format, bool confirmStrip) {
+    const ComposeFormat previous = m_composeFormat;
+    if (confirmStrip && previous == ComposeFormat::RichText && format == ComposeFormat::PlainText &&
+        m_bodyEdit && !m_bodyEdit->toPlainText().trimmed().isEmpty()) {
+        const auto ans = QMessageBox::question(
+            this,
+            tr("Switch to Plain Text?"),
+            tr("Switching to Plain Text will remove rich formatting from this message body. Continue?"),
+            QMessageBox::Yes | QMessageBox::Cancel,
+            QMessageBox::Cancel);
+        if (ans != QMessageBox::Yes) {
+            if (m_formatCombo) {
+                QSignalBlocker blk(m_formatCombo);
+                const int prevIdx = m_formatCombo->findData(static_cast<int>(previous));
+                if (prevIdx >= 0) m_formatCombo->setCurrentIndex(prevIdx);
+            }
+            return;
+        }
+    }
+
+    m_composeFormat = format;
+    if (m_formatCombo) {
+        QSignalBlocker blk(m_formatCombo);
+        const int idx = m_formatCombo->findData(static_cast<int>(format));
+        if (idx >= 0) m_formatCombo->setCurrentIndex(idx);
+    }
+
+    const bool isRich = (format == ComposeFormat::RichText);
+    const bool isHtml = (format == ComposeFormat::Html);
+
+    // Keep the Format combo itself visible in all modes; hide the rich-text
+    // formatting buttons when not in Rich Text mode.
+    const QList<QWidget *> richWidgets = {
+        m_paraStyleCombo, m_boldBtn, m_italicBtn, m_underlineBtn, m_strikeBtn,
+        m_supBtn, m_subBtn, m_textColorBtn, m_bgColorBtn, m_alignLeftBtn,
+        m_alignCenterBtn, m_alignRightBtn, m_alignJustifyBtn, m_bulletListBtn,
+        m_numberListBtn, m_outdentBtn, m_indentBtn, m_lineSpacingCombo,
+        m_linkBtn, m_hrBtn, m_painterBtn, m_clearFmtBtn, m_spellBtn
+    };
+    for (QWidget *w : richWidgets) {
+        if (w) w->setVisible(isRich);
+    }
+    if (m_htmlModeBar) {
+        m_htmlModeBar->setVisible(isHtml);
+    }
+    if (!isHtml && m_htmlPreviewToggleBtn && m_htmlPreviewToggleBtn->isChecked()) {
+        m_htmlPreviewToggleBtn->setChecked(false);
+    }
+
+    if (!m_bodyEdit) return;
+
+    if (previous == ComposeFormat::RichText && format == ComposeFormat::PlainText) {
+        const QString plain = buildPlainBody();
+        m_bodyEdit->setAcceptRichText(false);
+        m_bodyEdit->setPlainText(plain);
+    } else if (previous == ComposeFormat::RichText && format == ComposeFormat::Html) {
+        const QString htmlSrc = buildHtmlBody(QString());
+        m_bodyEdit->setAcceptRichText(false);
+        QFont mono(QStringLiteral("Menlo"));
+        mono.setStyleHint(QFont::Monospace);
+        mono.setPointSize(12);
+        m_bodyEdit->setFont(mono);
+        m_bodyEdit->setPlainText(htmlSrc);
+    } else if (previous == ComposeFormat::Html && format == ComposeFormat::RichText) {
+        QString rawHtml = m_bodyEdit->toPlainText();
+        if (m_core && m_core->isOpen()) {
+            QJsonObject params;
+            params.insert(QStringLiteral("html"), rawHtml);
+            QString err;
+            const QJsonValue res = m_core->call(QStringLiteral("sanitize_compose_html"), params, &err);
+            if (err.isEmpty() && res.isObject()) {
+                rawHtml = res.toObject().value(QStringLiteral("html")).toString();
+            }
+        }
+        m_bodyEdit->setAcceptRichText(true);
+        applyBodyBaseFont();
+        m_bodyEdit->setHtml(rawHtml);
+    } else if (previous == ComposeFormat::Html && format == ComposeFormat::PlainText) {
+        const QString plain = QTextDocumentFragment::fromHtml(m_bodyEdit->toPlainText()).toPlainText();
+        m_bodyEdit->setAcceptRichText(false);
+        applyBodyBaseFont();
+        m_bodyEdit->setPlainText(plain);
+    } else if (format == ComposeFormat::Html) {
+        m_bodyEdit->setAcceptRichText(false);
+        QFont mono(QStringLiteral("Menlo"));
+        mono.setStyleHint(QFont::Monospace);
+        mono.setPointSize(12);
+        m_bodyEdit->setFont(mono);
+    } else if (format == ComposeFormat::PlainText) {
+        m_bodyEdit->setAcceptRichText(false);
+        applyBodyBaseFont();
+    } else {
+        m_bodyEdit->setAcceptRichText(true);
+        applyBodyBaseFont();
+    }
+
+    updateFormattingButtonsFromCursor();
+}
+
+void ComposeDialog::updateFormattingButtonsFromCursor() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    const QTextCursor c = m_bodyEdit->textCursor();
+    const QTextCharFormat cf = c.charFormat();
+    if (m_boldBtn) m_boldBtn->setChecked(cf.fontWeight() >= QFont::Bold);
+    if (m_italicBtn) m_italicBtn->setChecked(cf.fontItalic());
+    if (m_underlineBtn) m_underlineBtn->setChecked(cf.fontUnderline());
+    if (m_strikeBtn) m_strikeBtn->setChecked(cf.fontStrikeOut());
+    if (m_supBtn) m_supBtn->setChecked(cf.verticalAlignment() == QTextCharFormat::AlignSuperScript);
+    if (m_subBtn) m_subBtn->setChecked(cf.verticalAlignment() == QTextCharFormat::AlignSubScript);
+
+    const Qt::Alignment align = m_bodyEdit->alignment();
+    if (m_alignLeftBtn) m_alignLeftBtn->setChecked(align.testFlag(Qt::AlignLeft) || align == Qt::Alignment());
+    if (m_alignCenterBtn) m_alignCenterBtn->setChecked(align.testFlag(Qt::AlignHCenter));
+    if (m_alignRightBtn) m_alignRightBtn->setChecked(align.testFlag(Qt::AlignRight));
+    if (m_alignJustifyBtn) m_alignJustifyBtn->setChecked(align.testFlag(Qt::AlignJustify));
+
+    QTextList *list = c.currentList();
+    if (m_bulletListBtn) {
+        m_bulletListBtn->setChecked(list && (list->format().style() == QTextListFormat::ListDisc ||
+                                             list->format().style() == QTextListFormat::ListCircle ||
+                                             list->format().style() == QTextListFormat::ListSquare));
+    }
+    if (m_numberListBtn) {
+        m_numberListBtn->setChecked(list && (list->format().style() == QTextListFormat::ListDecimal ||
+                                             list->format().style() == QTextListFormat::ListLowerAlpha ||
+                                             list->format().style() == QTextListFormat::ListLowerRoman));
+    }
+}
+
+void ComposeDialog::applyParagraphStyle(int presetIndex) {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    QTextCursor c = m_bodyEdit->textCursor();
+    c.beginEditBlock();
+    QTextBlockFormat bf = c.blockFormat();
+    QTextCharFormat cf;
+    bf.setHeadingLevel(0);
+    bf.setLeftMargin(0);
+    if (presetIndex == 0) { // Body
+        cf.setFontPointSize(m_defaultFontSize);
+        cf.setFontWeight(QFont::Normal);
+        cf.setFontItalic(false);
+        cf.setFontFamilies({m_defaultFontFamily.isEmpty() ? QStringLiteral("Helvetica") : m_defaultFontFamily});
+    } else if (presetIndex == 1) { // Heading 1
+        bf.setHeadingLevel(1);
+        cf.setFontPointSize(m_defaultFontSize + 7);
+        cf.setFontWeight(QFont::Bold);
+    } else if (presetIndex == 2) { // Heading 2
+        bf.setHeadingLevel(2);
+        cf.setFontPointSize(m_defaultFontSize + 4);
+        cf.setFontWeight(QFont::Bold);
+    } else if (presetIndex == 3) { // Heading 3
+        bf.setHeadingLevel(3);
+        cf.setFontPointSize(m_defaultFontSize + 2);
+        cf.setFontWeight(QFont::Bold);
+    } else if (presetIndex == 4) { // Block Quote
+        bf.setLeftMargin(20);
+        cf.setFontItalic(true);
+        cf.setForeground(QColor(0x64, 0x6B, 0x78));
+    } else if (presetIndex == 5) { // Code
+        cf.setFontFamilies({QStringLiteral("Menlo"), QStringLiteral("Courier New")});
+        cf.setFontPointSize(std::max(10, m_defaultFontSize - 1));
+    }
+    c.setBlockFormat(bf);
+    c.select(QTextCursor::BlockUnderCursor);
+    c.mergeCharFormat(cf);
+    c.endEditBlock();
+    m_bodyEdit->setFocus();
+}
+
+void ComposeDialog::openTextColorPanel() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    const QColor current = m_bodyEdit->textColor().isValid() ? m_bodyEdit->textColor() : QColor(Qt::black);
+    showMacColorPanel(current, [this](const QColor &chosen) {
+        if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+        QTextCharFormat f;
+        f.setForeground(chosen);
+        m_bodyEdit->mergeCurrentCharFormat(f);
+    });
+}
+
+void ComposeDialog::openHighlightColorPanel() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    const QColor current = m_bodyEdit->textBackgroundColor().isValid()
+                               ? m_bodyEdit->textBackgroundColor()
+                               : QColor(0xFF, 0xF5, 0x9D);
+    showMacColorPanel(current, [this](const QColor &chosen) {
+        if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+        QTextCharFormat f;
+        f.setBackground(chosen);
+        m_bodyEdit->mergeCurrentCharFormat(f);
+    });
+}
+
+void ComposeDialog::toggleBulletList() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    QTextCursor c = m_bodyEdit->textCursor();
+    if (QTextList *list = c.currentList()) {
+        if (list->format().style() == QTextListFormat::ListDisc) {
+            list->remove(c.block());
+            QTextBlockFormat bf = c.blockFormat();
+            bf.setIndent(0);
+            c.setBlockFormat(bf);
+            updateFormattingButtonsFromCursor();
+            m_bodyEdit->setFocus();
+            return;
+        }
+    }
+    QTextListFormat lf;
+    lf.setStyle(QTextListFormat::ListDisc);
+    c.createList(lf);
+    updateFormattingButtonsFromCursor();
+    m_bodyEdit->setFocus();
+}
+
+void ComposeDialog::toggleNumberedList() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    QTextCursor c = m_bodyEdit->textCursor();
+    if (QTextList *list = c.currentList()) {
+        if (list->format().style() == QTextListFormat::ListDecimal) {
+            list->remove(c.block());
+            QTextBlockFormat bf = c.blockFormat();
+            bf.setIndent(0);
+            c.setBlockFormat(bf);
+            updateFormattingButtonsFromCursor();
+            m_bodyEdit->setFocus();
+            return;
+        }
+    }
+    QTextListFormat lf;
+    lf.setStyle(QTextListFormat::ListDecimal);
+    c.createList(lf);
+    updateFormattingButtonsFromCursor();
+    m_bodyEdit->setFocus();
+}
+
+void ComposeDialog::changeIndent(int delta) {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    QTextCursor c = m_bodyEdit->textCursor();
+    QTextBlockFormat bf = c.blockFormat();
+    const int next = std::clamp(bf.indent() + delta, 0, 8);
+    bf.setIndent(next);
+    bf.setLeftMargin(next * 24.0);
+    c.setBlockFormat(bf);
+    m_bodyEdit->setFocus();
+}
+
+void ComposeDialog::applyLineSpacing(qreal factor) {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    QTextCursor c = m_bodyEdit->textCursor();
+    QTextBlockFormat bf = c.blockFormat();
+    bf.setLineHeight(factor * 100.0, QTextBlockFormat::ProportionalHeight);
+    c.setBlockFormat(bf);
+    m_bodyEdit->setFocus();
+}
+
+void ComposeDialog::insertLinkDialog() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    bool ok = false;
+    const QString urlStr = QInputDialog::getText(
+        this,
+        tr("Insert Link"),
+        tr("Destination URL (http://, https:// or mailto:):"),
+        QLineEdit::Normal,
+        QStringLiteral("https://"),
+        &ok).trimmed();
+    if (!ok || urlStr.isEmpty()) return;
+
+    const QUrl url(urlStr);
+    const QString scheme = url.scheme().toLower();
+    if (scheme != QLatin1String("http") &&
+        scheme != QLatin1String("https") &&
+        scheme != QLatin1String("mailto")) {
+        QMessageBox::warning(
+            this,
+            tr("Unsupported Link Scheme"),
+            tr("For security, only http://, https:// and mailto: links may be inserted."));
+        return;
+    }
+
+    QTextCursor c = m_bodyEdit->textCursor();
+    const QString linkText = c.hasSelection() ? c.selectedText() : url.toString();
+    QTextCharFormat cf = c.charFormat();
+    cf.setAnchor(true);
+    cf.setAnchorHref(url.toString());
+    cf.setForeground(QColor(0x0A, 0x66, 0xE6));
+    cf.setFontUnderline(true);
+    c.insertText(linkText, cf);
+    m_bodyEdit->setFocus();
+}
+
+void ComposeDialog::insertHorizontalRule() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    m_bodyEdit->textCursor().insertHtml(QStringLiteral("<hr /><p><br/></p>"));
+    m_bodyEdit->setFocus();
+}
+
+void ComposeDialog::clearFormatting() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    QTextCursor c = m_bodyEdit->textCursor();
+    QTextCharFormat plain;
+    QFont base;
+    if (!m_defaultFontFamily.isEmpty()) base.setFamily(m_defaultFontFamily);
+    base.setPointSize(m_defaultFontSize);
+    plain.setFont(base);
+    c.setCharFormat(plain);
+    QTextBlockFormat bf;
+    c.setBlockFormat(bf);
+    m_bodyEdit->setTextCursor(c);
+    updateFormattingButtonsFromCursor();
+    m_bodyEdit->setFocus();
+}
+
+void ComposeDialog::toggleFormatPainter() {
+    if (!m_bodyEdit || m_composeFormat != ComposeFormat::RichText) return;
+    if (!m_painterBtn || !m_painterBtn->isChecked()) {
+        m_formatPainterArmed = false;
+        return;
+    }
+    m_paintedCharFormat = m_bodyEdit->textCursor().charFormat();
+    m_formatPainterArmed = true;
+}
+
+void ComposeDialog::toggleHtmlLivePreview(bool visible) {
+    if (m_htmlPreviewToggleBtn) {
+        m_htmlPreviewToggleBtn->setText(visible ? tr("Hide Live Preview") : tr("Show Hardened Live Preview"));
+    }
+    if (!visible) {
+        if (m_htmlPreviewView) m_htmlPreviewView->setVisible(false);
+        return;
+    }
+    if (!m_htmlPreviewView && m_editorSplitter) {
+        m_previewProfile = new QWebEngineProfile(this);
+        m_previewProfile->setPersistentCookiesPolicy(QWebEngineProfile::NoPersistentCookies);
+        m_previewProfile->setHttpCacheType(QWebEngineProfile::NoCache);
+        m_previewProfile->setUrlRequestInterceptor(new ComposePreviewInterceptor(m_previewProfile));
+
+        m_htmlPreviewView = new QWebEngineView(m_editorSplitter);
+        auto *page = new QWebEnginePage(m_previewProfile, m_htmlPreviewView);
+        QWebEngineSettings *ws = page->settings();
+        ws->setAttribute(QWebEngineSettings::JavascriptEnabled, false);
+        ws->setAttribute(QWebEngineSettings::PluginsEnabled, false);
+        ws->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, false);
+        ws->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls, false);
+        ws->setAttribute(QWebEngineSettings::JavascriptCanOpenWindows, false);
+        ws->setAttribute(QWebEngineSettings::WebGLEnabled, false);
+        m_htmlPreviewView->setPage(page);
+        m_editorSplitter->addWidget(m_htmlPreviewView);
+        m_editorSplitter->setSizes({420, 380});
+    }
+    if (m_htmlPreviewView) {
+        m_htmlPreviewView->setVisible(true);
+        refreshHtmlLivePreview();
+    }
+}
+
+void ComposeDialog::refreshHtmlLivePreview() {
+    if (!m_htmlPreviewView || !m_bodyEdit) return;
+    QString docHtml;
+    if (m_core && m_core->isOpen()) {
+        QJsonObject params;
+        params.insert(QStringLiteral("html"), m_bodyEdit->toPlainText());
+        QString err;
+        const QJsonValue res = m_core->call(QStringLiteral("preview_compose_html"), params, &err);
+        if (err.isEmpty() && res.isObject()) {
+            docHtml = res.toObject().value(QStringLiteral("document_html")).toString();
+        }
+    }
+    if (docHtml.isEmpty()) {
+        docHtml = QStringLiteral("<!DOCTYPE html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none';\"></head><body><pre>%1</pre></body></html>")
+                      .arg(m_bodyEdit->toPlainText().toHtmlEscaped());
+    }
+    m_htmlPreviewView->setContent(docHtml.toUtf8(), QStringLiteral("text/html;charset=utf-8"), QUrl(QStringLiteral("about:blank")));
 }
 
 void ComposeDialog::zoomOutBody() {
@@ -2649,11 +3283,73 @@ QString ComposeDialog::buildPlainBody() const {
 
 QString ComposeDialog::buildHtmlBody(const QString &voiceLipsCid) const {
     if (!m_bodyEdit) return QString();
+    if (m_composeFormat == ComposeFormat::Html) {
+        return m_bodyEdit->toPlainText();
+    }
     QString html;
     html += QStringLiteral("<!DOCTYPE html><html><body style=\"font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:13px;line-height:1.45;\">");
     QTextDocument *doc = m_bodyEdit->document();
+    QTextList *openList = nullptr;
+    QString openListTag;
+
+    auto closeListIfNeeded = [&]() {
+        if (openList) {
+            html += QStringLiteral("</%1>").arg(openListTag);
+            openList = nullptr;
+            openListTag.clear();
+        }
+    };
+
     for (QTextBlock blk = doc->begin(); blk.isValid(); blk = blk.next()) {
-        html += QStringLiteral("<p style=\"margin:0 0 8px 0;\">");
+        QTextList *blkList = blk.textList();
+        if (blkList != openList) {
+            closeListIfNeeded();
+            if (blkList) {
+                const auto style = blkList->format().style();
+                const bool ordered = (style == QTextListFormat::ListDecimal ||
+                                      style == QTextListFormat::ListLowerAlpha ||
+                                      style == QTextListFormat::ListUpperAlpha ||
+                                      style == QTextListFormat::ListLowerRoman ||
+                                      style == QTextListFormat::ListUpperRoman);
+                openListTag = ordered ? QStringLiteral("ol") : QStringLiteral("ul");
+                html += QStringLiteral("<%1 style=\"margin:0 0 8px 0;padding-left:24px;\">").arg(openListTag);
+                openList = blkList;
+            }
+        }
+
+        const QTextBlockFormat bf = blk.blockFormat();
+        QStringList blkStyles;
+        if (bf.alignment().testFlag(Qt::AlignHCenter)) blkStyles << QStringLiteral("text-align:center");
+        else if (bf.alignment().testFlag(Qt::AlignRight)) blkStyles << QStringLiteral("text-align:right");
+        else if (bf.alignment().testFlag(Qt::AlignJustify)) blkStyles << QStringLiteral("text-align:justify");
+        if (bf.leftMargin() > 1.0 && !blkList) {
+            blkStyles << QStringLiteral("margin-left:%1px").arg(qRound(bf.leftMargin()));
+        }
+        if (bf.lineHeightType() == QTextBlockFormat::ProportionalHeight && bf.lineHeight() > 0.0) {
+            blkStyles << QStringLiteral("line-height:%1").arg(QString::number(bf.lineHeight() / 100.0, 'f', 2));
+        }
+
+        QString tag = QStringLiteral("p");
+        if (blkList) {
+            tag = QStringLiteral("li");
+        } else if (bf.headingLevel() == 1) {
+            tag = QStringLiteral("h1");
+        } else if (bf.headingLevel() == 2) {
+            tag = QStringLiteral("h2");
+        } else if (bf.headingLevel() == 3) {
+            tag = QStringLiteral("h3");
+        } else if (bf.leftMargin() >= 18.0 && bf.indent() == 0) {
+            tag = QStringLiteral("blockquote");
+            blkStyles << QStringLiteral("padding-left:10px") << QStringLiteral("border-left:2px solid #999");
+        }
+        if (!blkList) {
+            blkStyles.prepend(QStringLiteral("margin:0 0 8px 0"));
+        }
+
+        html += blkStyles.isEmpty()
+                    ? QStringLiteral("<%1>").arg(tag)
+                    : QStringLiteral("<%1 style=\"%2\">").arg(tag, blkStyles.join(QLatin1Char(';')));
+
         bool blockHasContent = false;
         for (auto it = blk.begin(); !it.atEnd(); ++it) {
             const QTextFragment frag = it.fragment();
@@ -2708,7 +3404,44 @@ QString ComposeDialog::buildHtmlBody(const QString &voiceLipsCid) const {
                     QString escaped = txt.toHtmlEscaped();
                     escaped.replace(QChar(0x2028), QStringLiteral("<br/>"));
                     escaped.replace(QLatin1Char('\n'), QStringLiteral("<br/>"));
-                    html += escaped;
+
+                    QStringList spanStyles;
+                    if (!fmt.fontFamilies().toStringList().isEmpty()) {
+                        QString fam = fmt.fontFamilies().toStringList().first().trimmed();
+                        fam.remove(QLatin1Char(';'));
+                        fam.remove(QLatin1Char('"'));
+                        if (!fam.isEmpty()) spanStyles << QStringLiteral("font-family:'%1'").arg(fam.toHtmlEscaped());
+                    }
+                    if (fmt.fontPointSize() > 0.0) {
+                        spanStyles << QStringLiteral("font-size:%1pt").arg(QString::number(fmt.fontPointSize(), 'f', 1));
+                    }
+                    if (fmt.hasProperty(QTextFormat::ForegroundBrush) && fmt.foreground().style() != Qt::NoBrush) {
+                        spanStyles << QStringLiteral("color:%1").arg(fmt.foreground().color().name(QColor::HexRgb));
+                    }
+                    if (fmt.hasProperty(QTextFormat::BackgroundBrush) && fmt.background().style() != Qt::NoBrush) {
+                        spanStyles << QStringLiteral("background-color:%1").arg(fmt.background().color().name(QColor::HexRgb));
+                    }
+
+                    QString run = escaped;
+                    if (fmt.fontWeight() >= QFont::Bold) run = QStringLiteral("<strong>%1</strong>").arg(run);
+                    if (fmt.fontItalic()) run = QStringLiteral("<em>%1</em>").arg(run);
+                    if (fmt.fontUnderline()) run = QStringLiteral("<u>%1</u>").arg(run);
+                    if (fmt.fontStrikeOut()) run = QStringLiteral("<s>%1</s>").arg(run);
+                    if (fmt.verticalAlignment() == QTextCharFormat::AlignSuperScript) run = QStringLiteral("<sup>%1</sup>").arg(run);
+                    else if (fmt.verticalAlignment() == QTextCharFormat::AlignSubScript) run = QStringLiteral("<sub>%1</sub>").arg(run);
+
+                    if (!spanStyles.isEmpty()) {
+                        run = QStringLiteral("<span style=\"%1\">%2</span>").arg(spanStyles.join(QLatin1Char(';')), run);
+                    }
+                    if (fmt.isAnchor() && !fmt.anchorHref().isEmpty()) {
+                        const QUrl href(fmt.anchorHref());
+                        const QString sc = href.scheme().toLower();
+                        if (sc == QLatin1String("http") || sc == QLatin1String("https") || sc == QLatin1String("mailto")) {
+                            run = QStringLiteral("<a href=\"%1\">%2</a>").arg(href.toString().toHtmlEscaped(), run);
+                        }
+                    }
+
+                    html += run;
                     blockHasContent = true;
                 }
             }
@@ -2716,8 +3449,9 @@ QString ComposeDialog::buildHtmlBody(const QString &voiceLipsCid) const {
         if (!blockHasContent) {
             html += QStringLiteral("<br/>");
         }
-        html += QStringLiteral("</p>");
+        html += QStringLiteral("</%1>").arg(tag);
     }
+    closeListIfNeeded();
     html += QStringLiteral("</body></html>");
     return html;
 }
@@ -2824,14 +3558,20 @@ QJsonObject ComposeDialog::buildPayload() const {
     draftObj.insert(QStringLiteral("cc"), parseAddressList(m_ccEdit->text()));
     draftObj.insert(QStringLiteral("bcc"), parseAddressList(m_bccEdit->text()));
     draftObj.insert(QStringLiteral("subject"), m_subjectEdit->text().trimmed());
-    draftObj.insert(QStringLiteral("body"), buildPlainBody());
 
     const bool hasVoice = hasInlineVoiceTiles();
     const QString lipsCid = (hasVoice && m_lipsIconStagedId > 0)
                                 ? QString::fromLatin1(kVoiceLipsCid)
                                 : QString();
-    if (hasInlineRichContent()) {
+    if (m_composeFormat == ComposeFormat::Html) {
+        const QString rawHtml = m_bodyEdit ? m_bodyEdit->toPlainText() : QString();
+        draftObj.insert(QStringLiteral("body"), QTextDocumentFragment::fromHtml(rawHtml).toPlainText());
+        draftObj.insert(QStringLiteral("html_body"), rawHtml);
+    } else if (m_composeFormat == ComposeFormat::RichText || hasInlineRichContent()) {
+        draftObj.insert(QStringLiteral("body"), buildPlainBody());
         draftObj.insert(QStringLiteral("html_body"), buildHtmlBody(lipsCid));
+    } else {
+        draftObj.insert(QStringLiteral("body"), buildPlainBody());
     }
 
     QJsonArray attachArr;

@@ -1,8 +1,11 @@
 #pragma once
 
 #include <QByteArray>
+#include <QColor>
 #include <QFont>
+#include <QPair>
 #include <QString>
+#include <QStringList>
 #include <QVector>
 #include <functional>
 
@@ -27,18 +30,42 @@ void attachMacChildWindow(QWidget *parent, QWidget *child);
 void detachMacChildWindow(QWidget *parent, QWidget *child);
 
 struct MacContactEntry {
+    QString identifier;
     QString name;
+    QString nickname;
+    QString organization;
+    QString department;
+    QString jobTitle;
     QString email;
+    QString emailLabel;
+    QStringList phones;
+    QStringList addresses;
+    QStringList urls;
+    QStringList socialProfiles;
+    QString birthday;
+    QString notes;
+    QStringList groups;
+    QByteArray thumbnailPng;
+    QString searchableBlob;
+
     QString displayFormatted() const;
+    // Returns {fieldLabel, snippet} for the first vCard field matching queryLower.
+    QPair<QString, QString> matchField(const QString &queryLower) const;
 };
 
-// Fetches contacts with email addresses from macOS Contacts (CNContactStore).
+// Fetches contacts with email addresses and full vCard metadata from macOS Address Book (CNContactStore).
 // If promptIfNeeded is true and status is NotDetermined, requests permission.
 // Sets statusOut (if non-null) to a human-readable status string.
 QVector<MacContactEntry> fetchMacContacts(bool promptIfNeeded, QString *statusOut = nullptr);
 
-// Returns a short status string for macOS Contacts authorization without prompting.
+// Returns a short status string for macOS Address Book authorization without prompting.
 QString macContactsAccessStatus();
+
+// Opens the native macOS floating Address Book panel (NSPanel) with Groups sidebar,
+// full-vCard NSSearchField, contact avatars, vCard inspector and To/Cc/Bcc actions.
+// `field` passed to onInsertRecipient is "to", "cc", or "bcc".
+void showMacAddressBookPanel(
+    std::function<void(const QString &field, const QString &name, const QString &email)> onInsertRecipient);
 
 // Opens the native macOS Fonts panel (NSFontPanel) initialized with initialFont.
 // Calls onFontChanged whenever the user picks a font/size/trait in NSFontPanel.
@@ -46,6 +73,20 @@ void showMacFontPanel(const QFont &initialFont, std::function<void(const QFont &
 
 // Closes the native macOS Fonts panel if it is currently open; returns true if it was closed.
 bool closeMacFontPanelIfOpen();
+
+// Opens the native macOS Colors panel (NSColorPanel) initialized with initialColor.
+// Calls onColorChanged whenever the user picks a color.
+void showMacColorPanel(const QColor &initialColor, std::function<void(const QColor &)> onColorChanged);
+
+// Opens the native macOS Spelling & Grammar panel (NSSpellChecker).
+void showMacSpellingPanel();
+
+// Stamps the OS download quarantine attribute (macOS com.apple.quarantine for
+// Gatekeeper; Windows Zone.Identifier Mark-of-the-Web) onto a saved attachment.
+bool applyMacQuarantineToFile(const QString &filePath, QString *errOut = nullptr);
+
+// Returns true if `bytes` begins with a valid `%PDF-` signature within the first 1024 bytes.
+bool isValidPdfMagic(const QByteArray &bytes);
 
 // Opens the native macOS About panel (NSApplication orderFrontStandardAboutPanelWithOptions:).
 void showMacAboutPanel();

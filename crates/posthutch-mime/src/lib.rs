@@ -25,6 +25,7 @@ mod fsname;
 mod limits;
 mod model;
 mod parse;
+mod risk;
 mod sanitize;
 
 pub use error::MimeError;
@@ -32,7 +33,8 @@ pub use fsname::sanitize_filename;
 pub use limits::{Limits, ParseOptions};
 pub use model::{Attachment, ParsedMessage, RenderStats, SanitizedHtml};
 pub use parse::parse;
-pub use sanitize::sanitize_html;
+pub use risk::{is_risky_attachment, is_valid_pdf_magic, sniff_inline_image_mime};
+pub use sanitize::{sanitize_compose_html, sanitize_html};
 
 /// Decodes RFC 2047 encoded words (e.g. `=?utf-8?q?=C3=A9?=`) by parsing a
 /// synthetic `Subject` header. Exposed primarily as a fuzz entry point for the
@@ -95,6 +97,25 @@ Hi Bob\r\n";
             decode_encoded_words("=?utf-8?B?w6k=?=").as_deref(),
             Some("é")
         );
+    }
+
+    #[test]
+    fn rejects_oversize_html_body() {
+        let big_html = format!(
+            "From: a@example.com\r\nContent-Type: text/html\r\n\r\n<p>{}</p>",
+            "x".repeat(2048)
+        );
+        let opts = ParseOptions {
+            limits: Limits {
+                max_html_bytes: 512,
+                ..Limits::default()
+            },
+            ..ParseOptions::default()
+        };
+        assert!(matches!(
+            parse(big_html.as_bytes(), &opts),
+            Err(MimeError::HtmlTooLarge { .. })
+        ));
     }
 
     #[test]

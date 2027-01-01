@@ -32,6 +32,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScreen>
@@ -95,6 +96,8 @@ constexpr const char *kUndoDelayKey = "composing/sendUndoDelaySecs";
 constexpr const char *kUseMacContactsKey = "composing/useMacContacts";
 constexpr const char *kDefaultFontFamilyKey = "composing/defaultFontFamily";
 constexpr const char *kDefaultFontSizeKey = "composing/defaultFontSize";
+constexpr const char *kDefaultFontBoldKey = "composing/defaultFontBold";
+constexpr const char *kDefaultFontItalicKey = "composing/defaultFontItalic";
 constexpr const char *kPrependSigSepKey = "composing/prependSignatureSeparator";
 constexpr const char *kSpellCheckEnabledKey = "composing/spellCheckEnabled";
 constexpr const char *kSignatureKeyPrefix = "composing/signature_account_";
@@ -1513,34 +1516,84 @@ QWidget *PreferencesDialog::buildComposingTab() {
 
     connect(chooseFontBtn, &QPushButton::clicked, this, [this]() {
         QSettings s;
-        const QString savedFamily = s.value(QLatin1String(kDefaultFontFamilyKey)).toString();
+        const QString savedFamily = s.value(QLatin1String(kDefaultFontFamilyKey)).toString().trimmed();
         const int savedSize = s.value(QLatin1String(kDefaultFontSizeKey), 13).toInt();
+        const bool savedBold = s.value(QLatin1String(kDefaultFontBoldKey), false).toBool();
+        const bool savedItalic = s.value(QLatin1String(kDefaultFontItalicKey), false).toBool();
         QFont initial = font();
         if (!savedFamily.isEmpty()) {
             initial.setFamily(savedFamily);
         }
         initial.setPointSize(savedSize > 0 ? savedSize : 13);
-        bool ok = false;
-        const QFont chosen = QFontDialog::getFont(&ok, initial, this, tr("Default Compose Font"));
-        if (ok) {
-            s.setValue(QLatin1String(kDefaultFontFamilyKey), chosen.family());
-            s.setValue(QLatin1String(kDefaultFontSizeKey), chosen.pointSize() > 0 ? chosen.pointSize() : 13);
-            updateComposeFontLabel();
-        }
+        initial.setBold(savedBold);
+        initial.setItalic(savedItalic);
+
+        QPointer<PreferencesDialog> self(this);
+        showMacFontPanel(initial, [self](const QFont &chosen) {
+            QSettings qs;
+            qs.setValue(QLatin1String(kDefaultFontFamilyKey), chosen.family());
+            const int pt = chosen.pointSizeF() > 0.0
+                               ? qRound(chosen.pointSizeF())
+                               : (chosen.pointSize() > 0 ? chosen.pointSize() : 13);
+            qs.setValue(QLatin1String(kDefaultFontSizeKey), qBound(8, pt, 72));
+            qs.setValue(QLatin1String(kDefaultFontBoldKey), chosen.bold());
+            qs.setValue(QLatin1String(kDefaultFontItalicKey), chosen.italic());
+            qs.sync();
+            if (self) {
+                self->updateComposeFontLabel();
+            }
+        });
     });
     connect(resetFontBtn, &QPushButton::clicked, this, [this]() {
         QSettings s;
         s.remove(QLatin1String(kDefaultFontFamilyKey));
         s.setValue(QLatin1String(kDefaultFontSizeKey), 13);
+        s.remove(QLatin1String(kDefaultFontBoldKey));
+        s.remove(QLatin1String(kDefaultFontItalicKey));
+        s.sync();
         updateComposeFontLabel();
     });
     updateComposeFontLabel();
 
-    auto *contactsGroup = new QGroupBox(tr("System Contacts"), page);
+    // Compose format default + Plain Text Only strict viewing security toggle
+    auto *formatSecurityGroup = new QGroupBox(tr("Compose Format & Reading Security"), page);
+    auto *fsLayout = new QVBoxLayout(formatSecurityGroup);
+    fsLayout->setSpacing(8);
+
+    auto *fmtRow = new QHBoxLayout();
+    fmtRow->setSpacing(8);
+    fmtRow->addWidget(new QLabel(tr("Default compose format:"), formatSecurityGroup));
+    auto *defaultFmtCombo = new QComboBox(formatSecurityGroup);
+    defaultFmtCombo->addItem(tr("Rich Text (default)"), QStringLiteral("rich"));
+    defaultFmtCombo->addItem(tr("Plain Text"), QStringLiteral("plain"));
+    defaultFmtCombo->addItem(tr("HTML"), QStringLiteral("html"));
+    const QString savedFmt = qs.value(QStringLiteral("compose/defaultFormat"), QStringLiteral("rich")).toString();
+    const int fmtIdx = defaultFmtCombo->findData(savedFmt);
+    defaultFmtCombo->setCurrentIndex(fmtIdx >= 0 ? fmtIdx : 0);
+    connect(defaultFmtCombo, &QComboBox::currentIndexChanged, this, [defaultFmtCombo](int idx) {
+        QSettings s;
+        s.setValue(QStringLiteral("compose/defaultFormat"), defaultFmtCombo->itemData(idx).toString());
+    });
+    fmtRow->addWidget(defaultFmtCombo);
+    fmtRow->addStretch(1);
+    fsLayout->addLayout(fmtRow);
+
+    auto *plainOnlyCheck = new QCheckBox(
+        tr("Plain Text Only viewing mode (strict security — bypasses HTML rendering for received messages)"),
+        formatSecurityGroup);
+    plainOnlyCheck->setChecked(qs.value(QStringLiteral("security/plainTextOnly"), false).toBool());
+    connect(plainOnlyCheck, &QCheckBox::toggled, this, [](bool checked) {
+        QSettings s;
+        s.setValue(QStringLiteral("security/plainTextOnly"), checked);
+    });
+    fsLayout->addWidget(plainOnlyCheck);
+    layout->addWidget(formatSecurityGroup);
+
+    auto *contactsGroup = new QGroupBox(tr("Address Book"), page);
     auto *contactsLayout = new QVBoxLayout(contactsGroup);
     contactsLayout->setSpacing(8);
 
-    m_useMacContactsCheck = new QCheckBox(tr("Use System Contacts for recipient autocomplete and picker"), contactsGroup);
+    m_useMacContactsCheck = new QCheckBox(tr("Use macOS Address Book for recipient autocomplete and picker"), contactsGroup);
     m_useMacContactsCheck->setChecked(qs.value(QLatin1String(kUseMacContactsKey), true).toBool());
     contactsLayout->addWidget(m_useMacContactsCheck);
 
@@ -2756,13 +2809,21 @@ void PreferencesDialog::updateComposeFontLabel() {
     QSettings qs;
     const QString family = qs.value(QLatin1String(kDefaultFontFamilyKey)).toString().trimmed();
     const int size = qs.value(QLatin1String(kDefaultFontSizeKey), 13).toInt();
+    const bool bold = qs.value(QLatin1String(kDefaultFontBoldKey), false).toBool();
+    const bool italic = qs.value(QLatin1String(kDefaultFontItalicKey), false).toBool();
     const QString displayFamily = family.isEmpty() ? font().family() : family;
     const int displaySize = size > 0 ? size : 13;
     QFont preview = m_composeFontLabel->font();
     preview.setFamily(displayFamily);
     preview.setPointSize(displaySize);
+    preview.setBold(bold);
+    preview.setItalic(italic);
     m_composeFontLabel->setFont(preview);
-    m_composeFontLabel->setText(tr("%1, %2 pt").arg(displayFamily).arg(displaySize));
+    QString styleSuffix;
+    if (bold && italic) styleSuffix = tr(" Bold Italic");
+    else if (bold) styleSuffix = tr(" Bold");
+    else if (italic) styleSuffix = tr(" Italic");
+    m_composeFontLabel->setText(tr("%1%2, %3 pt").arg(displayFamily, styleSuffix).arg(displaySize));
 }
 
 // ============================================================================

@@ -113,8 +113,8 @@ if(APPLE)
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_BUNDLE_NAME "Posthutch"
         MACOSX_BUNDLE_GUI_IDENTIFIER "org.posthutch.desktop"
-        MACOSX_BUNDLE_BUNDLE_VERSION "1.0"
-        MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0"
+        MACOSX_BUNDLE_BUNDLE_VERSION "1.0.1"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "1.0.1"
         OUTPUT_NAME "Posthutch"
     )
 
@@ -141,13 +141,13 @@ if(APPLE)
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0</string>
+    <string>1.0.1</string>
     <key>CFBundleVersion</key>
-    <string>1.0</string>
+    <string>1.0.1</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSContactsUsageDescription</key>
-    <string>Posthutch+ uses your system Contacts to autocomplete and select email recipients when composing messages.</string>
+    <string>Posthutch+ uses your macOS Address Book to autocomplete and select email recipients when composing messages.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Posthutch+ uses your microphone to record Voice Notes.</string>
     <key>NSHumanReadableCopyright</key>

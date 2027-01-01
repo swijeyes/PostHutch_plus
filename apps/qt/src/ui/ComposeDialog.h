@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
+#include <QTextCharFormat>
 #include <QTextObjectInterface>
 #include <QVector>
 #include <functional>
@@ -21,9 +22,12 @@ class QImage;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QSplitter;
 class QTextEdit;
 class QToolButton;
 class QVBoxLayout;
+class QWebEngineProfile;
+class QWebEngineView;
 class QWidget;
 
 namespace posthutch {
@@ -135,6 +139,28 @@ private:
     void applyBodyBaseFont();
     void openFontPanel();
     void applyFontToSelectionOrCursor(const QFont &chosen);
+    void openTextColorPanel();
+    void openHighlightColorPanel();
+
+    enum class ComposeFormat {
+        RichText,
+        PlainText,
+        Html,
+    };
+    void buildFormattingBar();
+    void setComposeFormat(ComposeFormat format, bool confirmStrip);
+    void updateFormattingButtonsFromCursor();
+    void applyParagraphStyle(int presetIndex);
+    void toggleBulletList();
+    void toggleNumberedList();
+    void changeIndent(int delta);
+    void applyLineSpacing(qreal factor);
+    void insertLinkDialog();
+    void insertHorizontalRule();
+    void clearFormatting();
+    void toggleFormatPainter();
+    void toggleHtmlLivePreview(bool visible);
+    void refreshHtmlLivePreview();
 
     void toggleVoiceRecorder(bool visible);
     void insertVoiceTile(const QString &filePath,
@@ -181,6 +207,8 @@ private:
     // Default body font & compose-only zoom
     QString m_defaultFontFamily;
     int m_defaultFontSize = 13;
+    bool m_defaultFontBold = false;
+    bool m_defaultFontItalic = false;
     int m_composeZoomPercent = 100;
 
     // Inline voice audio state
@@ -239,6 +267,47 @@ private:
     QFrame *m_topStatusStrip = nullptr;
     QLabel *m_topStatusLabel = nullptr;
     QLabel *m_topZoomLabel = nullptr;
+
+    // Compose format (Rich Text default, Plain Text, HTML) & formatting bar
+    ComposeFormat m_composeFormat = ComposeFormat::RichText;
+    QComboBox *m_formatCombo = nullptr;
+    QFrame *m_richFormatBar = nullptr;
+    QComboBox *m_paraStyleCombo = nullptr;
+    QToolButton *m_boldBtn = nullptr;
+    QToolButton *m_italicBtn = nullptr;
+    QToolButton *m_underlineBtn = nullptr;
+    QToolButton *m_strikeBtn = nullptr;
+    QToolButton *m_supBtn = nullptr;
+    QToolButton *m_subBtn = nullptr;
+    QToolButton *m_textColorBtn = nullptr;
+    QToolButton *m_bgColorBtn = nullptr;
+    QToolButton *m_alignLeftBtn = nullptr;
+    QToolButton *m_alignCenterBtn = nullptr;
+    QToolButton *m_alignRightBtn = nullptr;
+    QToolButton *m_alignJustifyBtn = nullptr;
+    QToolButton *m_bulletListBtn = nullptr;
+    QToolButton *m_numberListBtn = nullptr;
+    QToolButton *m_outdentBtn = nullptr;
+    QToolButton *m_indentBtn = nullptr;
+    QComboBox *m_lineSpacingCombo = nullptr;
+    QToolButton *m_linkBtn = nullptr;
+    QToolButton *m_hrBtn = nullptr;
+    QToolButton *m_painterBtn = nullptr;
+    QToolButton *m_clearFmtBtn = nullptr;
+    QToolButton *m_spellBtn = nullptr;
+    bool m_formatPainterArmed = false;
+    QTextCharFormat m_paintedCharFormat;
+
+    // HTML source bar & hardened Live Preview
+    QFrame *m_htmlModeBar = nullptr;
+    QPushButton *m_htmlPreviewToggleBtn = nullptr;
+    QSplitter *m_editorSplitter = nullptr;
+    QWebEngineProfile *m_previewProfile = nullptr;
+    QWebEngineView *m_htmlPreviewView = nullptr;
+
+    // Full-vCard cached contacts for inline autocomplete
+    QVector<MacContactEntry> m_cachedContacts;
+
     QTextEdit *m_bodyEdit = nullptr;
     QFrame *m_bottomStatusBar = nullptr;
     QLabel *m_bottomStatusLabel = nullptr;

@@ -442,16 +442,19 @@ pub(crate) struct AttachmentInfoDto {
     pub content_type: String,
     pub size: u64,
     pub is_inline: bool,
+    pub is_risky: bool,
 }
 
 impl From<ffi::AttachmentInfo> for AttachmentInfoDto {
     fn from(v: ffi::AttachmentInfo) -> Self {
+        let is_risky = posthutch_mime::is_risky_attachment(v.filename.as_deref(), &v.content_type);
         Self {
             index: v.index,
             filename: v.filename,
             content_type: v.content_type,
             size: v.size,
             is_inline: v.is_inline,
+            is_risky,
         }
     }
 }

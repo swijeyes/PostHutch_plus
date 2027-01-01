@@ -28,6 +28,14 @@ pub enum MimeError {
     #[error("an attachment is {size} bytes, over the {limit}-byte limit")]
     AttachmentTooLarge { size: usize, limit: usize },
 
+    /// Total decoded attachment bytes exceeded [`crate::Limits::max_total_attachment_bytes`].
+    #[error("total attachments are {size} bytes, over the {limit}-byte limit")]
+    TotalAttachmentsTooLarge { size: usize, limit: usize },
+
+    /// The raw HTML body exceeded [`crate::Limits::max_html_bytes`].
+    #[error("HTML body is {size} bytes, over the {limit}-byte limit")]
+    HtmlTooLarge { size: usize, limit: usize },
+
     /// `mail-parser` could not parse the bytes as a message at all.
     #[error("the message could not be parsed")]
     Unparseable,

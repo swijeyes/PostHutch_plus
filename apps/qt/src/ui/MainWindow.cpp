@@ -42,6 +42,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QHideEvent>
@@ -203,19 +204,25 @@ QString formatAddressList(const QJsonArray &arr) {
 }
 
 bool isRiskyAttachmentFilename(const QString &filename) {
-    const QString lower = filename.toLower();
+    QString trimmed = filename.trimmed();
+    while (trimmed.endsWith(QLatin1Char('.')) || trimmed.endsWith(QLatin1Char(' '))) {
+        trimmed.chop(1);
+    }
+    const QString lower = trimmed.toLower();
     static const QStringList kRiskyExts = {
-        QStringLiteral(".command"),
-        QStringLiteral(".sh"),
-        QStringLiteral(".app"),
-        QStringLiteral(".dmg"),
-        QStringLiteral(".pkg"),
-        QStringLiteral(".exe"),
-        QStringLiteral(".bat"),
-        QStringLiteral(".scr"),
-        QStringLiteral(".js"),
-        QStringLiteral(".vbs"),
-        QStringLiteral(".jar"),
+        QStringLiteral(".command"), QStringLiteral(".sh"), QStringLiteral(".bash"), QStringLiteral(".zsh"),
+        QStringLiteral(".app"), QStringLiteral(".dmg"), QStringLiteral(".pkg"), QStringLiteral(".mpkg"),
+        QStringLiteral(".iso"), QStringLiteral(".img"), QStringLiteral(".scpt"), QStringLiteral(".applescript"),
+        QStringLiteral(".workflow"), QStringLiteral(".terminal"), QStringLiteral(".mobileconfig"),
+        QStringLiteral(".webloc"), QStringLiteral(".exe"), QStringLiteral(".msi"), QStringLiteral(".bat"),
+        QStringLiteral(".cmd"), QStringLiteral(".com"), QStringLiteral(".scr"), QStringLiteral(".cpl"),
+        QStringLiteral(".hta"), QStringLiteral(".chm"), QStringLiteral(".lnk"), QStringLiteral(".url"),
+        QStringLiteral(".js"), QStringLiteral(".jse"), QStringLiteral(".mjs"), QStringLiteral(".vbs"),
+        QStringLiteral(".vbe"), QStringLiteral(".wsf"), QStringLiteral(".ps1"), QStringLiteral(".psm1"),
+        QStringLiteral(".php"), QStringLiteral(".phtml"), QStringLiteral(".py"), QStringLiteral(".rb"),
+        QStringLiteral(".pl"), QStringLiteral(".jar"), QStringLiteral(".jnlp"), QStringLiteral(".docm"),
+        QStringLiteral(".xlsm"), QStringLiteral(".pptm"), QStringLiteral(".one"), QStringLiteral(".svg"),
+        QStringLiteral(".html"), QStringLiteral(".htm"), QStringLiteral(".xhtml"), QStringLiteral(".mhtml"),
     };
     for (const QString &ext : kRiskyExts) {
         if (lower.endsWith(ext)) {
@@ -2601,7 +2608,14 @@ void MainWindow::loadMessageBody(qint64 messageId, bool forceAllowRemote) {
             ViewerMessage vm;
             vm.id = messageId;
             vm.subject = obj.value(QStringLiteral("subject")).toString();
-            vm.fromDisplay = formatAddressList(obj.value(QStringLiteral("from")).toArray());
+            const QJsonArray fromArr = obj.value(QStringLiteral("from")).toArray();
+            vm.fromDisplay = formatAddressList(fromArr);
+            for (const QJsonValue &fv : fromArr) {
+                if (fv.toObject().value(QStringLiteral("suspicious_name")).toBool(false)) {
+                    vm.suspiciousFrom = true;
+                    break;
+                }
+            }
             vm.toDisplay = formatAddressList(obj.value(QStringLiteral("to")).toArray());
             const QJsonValue dateVal = obj.value(QStringLiteral("date"));
             if (dateVal.isDouble()) {
@@ -2609,8 +2623,14 @@ void MainWindow::loadMessageBody(qint64 messageId, bool forceAllowRemote) {
             }
             vm.documentHtml = obj.value(QStringLiteral("document_html")).toString();
 
-            const QJsonObject rcObj = obj.value(QStringLiteral("remote_content")).toObject();
-            vm.blockedRemoteImagesCount = rcObj.value(QStringLiteral("blocked")).toObject().value(QStringLiteral("count")).toInt(0);
+            const QJsonValue rcVal = obj.value(QStringLiteral("remote_content"));
+            if (rcVal.isObject()) {
+                vm.blockedRemoteImagesCount = rcVal.toObject().value(QStringLiteral("blocked")).toObject().value(QStringLiteral("count")).toInt(0);
+            } else if (rcVal.isString()) {
+                const QString rcs = rcVal.toString();
+                vm.remoteAllowed = (rcs == QLatin1String("allowed_for_message") ||
+                                    rcs == QLatin1String("allowed_for_sender"));
+            }
 
             const QJsonArray atts = obj.value(QStringLiteral("attachments")).toArray();
             for (int i = 0; i < atts.size(); ++i) {
@@ -2620,7 +2640,8 @@ void MainWindow::loadMessageBody(qint64 messageId, bool forceAllowRemote) {
                 info.filename = a.value(QStringLiteral("filename")).toString();
                 info.contentType = a.value(QStringLiteral("content_type")).toString();
                 info.size = static_cast<quint64>(a.value(QStringLiteral("size")).toInteger());
-                info.risky = isRiskyAttachmentFilename(info.filename);
+                info.risky = a.value(QStringLiteral("is_risky")).toBool(false) ||
+                             isRiskyAttachmentFilename(info.filename);
                 vm.attachments.push_back(info);
             }
 
@@ -2773,14 +2794,6 @@ void MainWindow::onKeyCommand(const QString &cmd) {
 
 void MainWindow::onSaveAttachment(qint64 messageId, int attachmentIndex, const QString &filename) {
     if (!m_core || !m_core->isOpen()) return;
-    QSettings qs;
-    QString baseDir = qs.value(QStringLiteral("general/attachmentsDir")).toString().trimmed();
-    if (baseDir.isEmpty() || !QDir(baseDir).exists()) {
-        baseDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
-    }
-    const QString initialPath = baseDir.isEmpty() ? filename : QDir(baseDir).filePath(filename);
-    const QString dest = QFileDialog::getSaveFileName(this, tr("Save Attachment"), initialPath);
-    if (dest.isEmpty()) return;
 
     QString err;
     const AttachmentData data = m_core->attachmentData(messageId, static_cast<uint32_t>(attachmentIndex), &err);
@@ -2789,13 +2802,68 @@ void MainWindow::onSaveAttachment(qint64 messageId, int attachmentIndex, const Q
         return;
     }
 
-    QFile file(dest);
+    const QString effectiveName = filename.trimmed().isEmpty()
+                                      ? (data.filename.trimmed().isEmpty() ? QStringLiteral("attachment") : data.filename.trimmed())
+                                      : filename.trimmed();
+
+    // Consult the authoritative Rust core risk classifier before saving.
+    bool risky = isRiskyAttachmentFilename(effectiveName);
+    {
+        QJsonObject riskParams;
+        riskParams.insert(QStringLiteral("filename"), effectiveName);
+        riskParams.insert(QStringLiteral("content_type"), data.mimeType);
+        QString riskErr;
+        const QJsonValue riskRes = m_core->call(QStringLiteral("is_risky_attachment"), riskParams, &riskErr);
+        if (riskErr.isEmpty() && riskRes.isObject()) {
+            risky = risky || riskRes.toObject().value(QStringLiteral("risky")).toBool(false);
+        }
+    }
+
+    if (risky) {
+        QMessageBox warn(this);
+        warn.setIcon(QMessageBox::Warning);
+        warn.setWindowTitle(tr("Potentially Unsafe Attachment"));
+        warn.setText(tr("“%1” is an executable, script, macro document or active file.").arg(effectiveName));
+        warn.setInformativeText(tr("Opening files of this type from an email can run code or install malware on your computer. Only save it if you trust the sender and expected this file."));
+        QPushButton *saveAnyway = warn.addButton(tr("Save Anyway"), QMessageBox::DestructiveRole);
+        QPushButton *cancelBtn = warn.addButton(QMessageBox::Cancel);
+        warn.setDefaultButton(cancelBtn);
+        warn.exec();
+        if (warn.clickedButton() != static_cast<QAbstractButton *>(saveAnyway)) {
+            return;
+        }
+    }
+
+    QSettings qs;
+    QString baseDir = qs.value(QStringLiteral("general/attachmentsDir")).toString().trimmed();
+    if (baseDir.isEmpty() || !QDir(baseDir).exists()) {
+        baseDir = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    }
+    const QString initialPath = baseDir.isEmpty() ? effectiveName : QDir(baseDir).filePath(effectiveName);
+    const QString dest = QFileDialog::getSaveFileName(this, tr("Save Attachment"), initialPath);
+    if (dest.isEmpty()) return;
+
+    // Atomic write so a partial file is never left behind, then apply OS quarantine.
+    QSaveFile file(dest);
     if (!file.open(QIODevice::WriteOnly)) {
         QMessageBox::warning(this, tr("Save Attachment Failed"), file.errorString());
         return;
     }
-    file.write(data.data);
-    file.close();
+    if (file.write(data.data) != data.data.size() || !file.commit()) {
+        QMessageBox::warning(this, tr("Save Attachment Failed"), file.errorString());
+        return;
+    }
+
+    QString qErr;
+    if (!applyMacQuarantineToFile(dest, &qErr)) {
+        QFile::remove(dest);
+        QMessageBox::warning(
+            this,
+            tr("Security Quarantine Failed"),
+            tr("The attachment was removed because Posthutch+ could not mark it with the system download quarantine attribute:\n\n%1")
+                .arg(qErr));
+        return;
+    }
 }
 
 void MainWindow::openPreferences(int tabIndex) {

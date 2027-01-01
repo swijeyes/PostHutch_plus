@@ -333,6 +333,19 @@ struct SetRemoteContentParams {
 }
 
 #[derive(Deserialize)]
+struct HtmlInputParams {
+    html: String,
+}
+
+#[derive(Deserialize)]
+struct RiskyAttachmentParams {
+    #[serde(default)]
+    filename: Option<String>,
+    #[serde(default)]
+    content_type: String,
+}
+
+#[derive(Deserialize)]
 struct MessageIdParams {
     message_id: i64,
 }
@@ -561,6 +574,21 @@ fn dispatch(handle: &PosthutchCoreHandle, method: &str, raw_params: &str) -> Res
             core.set_remote_content_for_sender(p.message_id, p.allowed)
                 .map_err(map_ffi_err)?;
             Ok(empty_ok())
+        }
+        "sanitize_compose_html" => {
+            let p: HtmlInputParams = parse_params(raw_params)?;
+            let cleaned = posthutch_mime::sanitize_compose_html(&p.html);
+            Ok(serde_json::json!({ "html": cleaned }))
+        }
+        "preview_compose_html" => {
+            let p: HtmlInputParams = parse_params(raw_params)?;
+            let doc = ffi::webview::compose_preview_document(&p.html);
+            Ok(serde_json::json!({ "document_html": doc }))
+        }
+        "is_risky_attachment" => {
+            let p: RiskyAttachmentParams = parse_params(raw_params)?;
+            let risky = posthutch_mime::is_risky_attachment(p.filename.as_deref(), &p.content_type);
+            Ok(serde_json::json!({ "risky": risky }))
         }
 
         // ---- actions & undo ----

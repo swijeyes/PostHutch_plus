@@ -12,8 +12,8 @@ const MAX_LEN: usize = 200;
 /// Characters that must never appear in a stored/displayed filename.
 fn is_forbidden(c: char) -> bool {
     matches!(c,
-        // Path separators.
-        '/' | '\\' |
+        // Path separators and Windows-forbidden filename characters.
+        '/' | '\\' | '<' | '>' | ':' | '"' | '|' | '?' | '*' |
         // NUL and other C0/C1 control characters, plus DEL.
         '\u{0000}'..='\u{001F}' | '\u{007F}'..='\u{009F}' |
         // Bidirectional formatting/override characters, incl. the Arabic
@@ -26,26 +26,78 @@ fn is_forbidden(c: char) -> bool {
     )
 }
 
+/// Windows reserved device basenames (case-insensitive, with or without extension).
+fn is_windows_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or("");
+    matches!(
+        stem.to_ascii_uppercase().as_str(),
+        "CON"
+            | "PRN"
+            | "AUX"
+            | "NUL"
+            | "COM1"
+            | "COM2"
+            | "COM3"
+            | "COM4"
+            | "COM5"
+            | "COM6"
+            | "COM7"
+            | "COM8"
+            | "COM9"
+            | "LPT1"
+            | "LPT2"
+            | "LPT3"
+            | "LPT4"
+            | "LPT5"
+            | "LPT6"
+            | "LPT7"
+            | "LPT8"
+            | "LPT9"
+    )
+}
+
 /// Sanitises a raw attachment filename to a safe basename.
 ///
 /// Returns `None` when the input is empty, becomes empty after stripping, or
-/// reduces to `.`/`..`.
+/// reduces to `.`/`..`. Preserves the final file extension when truncating
+/// overly long names so a double-extension payload cannot hide its real type.
 pub fn sanitize_filename(raw: &str) -> Option<String> {
     // Drop forbidden characters entirely (do not replace with a separator).
-    let mut cleaned: String = raw.chars().filter(|c| !is_forbidden(*c)).collect();
+    let cleaned_raw: String = raw.chars().filter(|c| !is_forbidden(*c)).collect();
 
     // Trim surrounding whitespace and dots so we cannot produce "." / ".." or
     // a hidden dotfile.
-    let trimmed = cleaned.trim().trim_matches('.').trim();
+    let trimmed = cleaned_raw.trim().trim_matches('.').trim();
     if trimmed.is_empty() || trimmed == "." || trimmed == ".." {
         return None;
     }
 
-    // Cap the length at a char boundary.
-    if trimmed.chars().count() > MAX_LEN {
-        cleaned = trimmed.chars().take(MAX_LEN).collect();
+    let mut cleaned = if trimmed.chars().count() > MAX_LEN {
+        // Preserve the last extension (up to 16 chars) so truncation cannot
+        // chop off `.exe` / `.command` / `.sh` from a padded filename.
+        if let Some((stem, ext)) = trimmed.rsplit_once('.') {
+            let ext_chars = ext.chars().count();
+            if !stem.is_empty() && !ext.is_empty() && ext_chars <= 16 && ext_chars + 2 < MAX_LEN {
+                let keep_stem = MAX_LEN - ext_chars - 1;
+                let mut out: String = stem.chars().take(keep_stem).collect();
+                out.push('.');
+                out.push_str(ext);
+                out
+            } else {
+                trimmed.chars().take(MAX_LEN).collect()
+            }
+        } else {
+            trimmed.chars().take(MAX_LEN).collect()
+        }
     } else {
-        cleaned = trimmed.to_owned();
+        trimmed.to_owned()
+    };
+
+    if is_windows_reserved(&cleaned) {
+        cleaned.insert(0, '_');
+        if cleaned.chars().count() > MAX_LEN {
+            cleaned = cleaned.chars().take(MAX_LEN).collect();
+        }
     }
 
     Some(cleaned)
@@ -112,5 +164,29 @@ mod tests {
         let long = "a".repeat(5000);
         let got = sanitize_filename(&long).unwrap();
         assert_eq!(got.chars().count(), super::MAX_LEN);
+    }
+
+    #[test]
+    fn preserves_extension_when_truncating_long_name() {
+        let padded = format!("{}.pdf.exe", "a".repeat(250));
+        let got = sanitize_filename(&padded).unwrap();
+        assert_eq!(got.chars().count(), super::MAX_LEN);
+        assert!(
+            std::path::Path::new(&got)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("exe")),
+            "extension was lost: {got}"
+        );
+    }
+
+    #[test]
+    fn prefixes_windows_reserved_device_names() {
+        assert_eq!(sanitize_filename("CON.txt").as_deref(), Some("_CON.txt"));
+        assert_eq!(sanitize_filename("nul").as_deref(), Some("_nul"));
+        assert_eq!(sanitize_filename("COM1.exe").as_deref(), Some("_COM1.exe"));
+        assert_eq!(
+            sanitize_filename("a<b>c:d\"e|f?g*h.txt").as_deref(),
+            Some("abcdefgh.txt")
+        );
     }
 }

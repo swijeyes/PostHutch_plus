@@ -182,6 +182,141 @@ fn enforce_url_policy<'u>(
     }
 }
 
+/// Safe CSS property names allowed in outgoing composed / pasted rich-text HTML.
+const ALLOWED_COMPOSE_CSS_PROPS: &[&str] = &[
+    "font-family",
+    "font-size",
+    "font-weight",
+    "font-style",
+    "text-decoration",
+    "text-align",
+    "color",
+    "background-color",
+    "background",
+    "margin",
+    "margin-left",
+    "margin-right",
+    "margin-top",
+    "margin-bottom",
+    "padding",
+    "padding-left",
+    "padding-right",
+    "padding-top",
+    "padding-bottom",
+    "line-height",
+    "list-style-type",
+    "border",
+    "border-left",
+    "border-radius",
+    "vertical-align",
+    "max-width",
+    "height",
+    "display",
+    "align-items",
+    "gap",
+];
+
+/// Filters an inline `style="..."` attribute for outgoing/pasted compose HTML.
+/// Rejects any declaration whose property is not allow-listed or whose value
+/// contains URL/script/CSS-escape/import vectors (`url(`, `expression(`,
+/// `@import`, `javascript:`, `vbscript:`, `data:`, `behavior:`, `-moz-binding`,
+/// `\`, `/*`).
+fn filter_compose_style(raw_style: &str) -> Option<String> {
+    let mut kept = Vec::new();
+    for decl in raw_style.split(';') {
+        let Some((prop_raw, val_raw)) = decl.split_once(':') else {
+            continue;
+        };
+        let prop = prop_raw.trim().to_ascii_lowercase();
+        let val = val_raw.trim();
+        if prop.is_empty()
+            || val.is_empty()
+            || val.len() > 256
+            || !ALLOWED_COMPOSE_CSS_PROPS.contains(&prop.as_str())
+        {
+            continue;
+        }
+        let lower_val = val.to_ascii_lowercase();
+        let dangerous = lower_val.contains("url(")
+            || lower_val.contains("expression(")
+            || lower_val.contains("@import")
+            || lower_val.contains("javascript:")
+            || lower_val.contains("vbscript:")
+            || lower_val.contains("data:")
+            || lower_val.contains("behavior:")
+            || lower_val.contains("-moz-binding")
+            || lower_val.contains("/*")
+            || val.contains('\\')
+            || val.contains('<')
+            || val.contains('>')
+            || val.chars().any(char::is_control);
+        if dangerous {
+            continue;
+        }
+        kept.push(format!("{prop}:{val}"));
+    }
+    if kept.is_empty() {
+        None
+    } else {
+        Some(kept.join(";"))
+    }
+}
+
+/// Sanitises outgoing composed HTML or clipboard-pasted rich HTML.
+///
+/// Preserves standard word-processor formatting tags and a strict allow-list of
+/// safe inline CSS properties while stripping `<script>`, `<iframe>`, `<object>`,
+/// `<embed>`, `<form>`, `<svg>`, `<math>`, `<style>`, `<?php ... ?>`, all `on*`
+/// event handlers, CSS `url()`/`@import`/`expression()` and dangerous URL schemes.
+#[must_use]
+pub fn sanitize_compose_html(raw_html: &str) -> String {
+    let mut attrs = tag_attributes();
+    attrs.insert("font", words("face size color"));
+    attrs.insert("hr", words("width size"));
+
+    let mut builder = Builder::default();
+    builder
+        .tags(words(TAGS))
+        .add_tags(["font"])
+        .tag_attributes(attrs)
+        .generic_attributes(words("dir lang title alt style"))
+        .url_schemes(words(URL_SCHEMES))
+        .clean_content_tags(words(CLEAN_CONTENT_TAGS))
+        .url_relative(UrlRelative::Deny)
+        .link_rel(Some("noopener noreferrer"))
+        .strip_comments(true)
+        .attribute_filter(|element, attribute, value| {
+            use std::borrow::Cow;
+            if attribute == "style" {
+                return filter_compose_style(value).map(Cow::Owned);
+            }
+            let trimmed = value.trim_start();
+            let lower = trimmed.to_ascii_lowercase();
+            match (element, attribute) {
+                ("img", "src") => {
+                    if (lower.starts_with("cid:") && lower.len() > 4)
+                        || (lower.starts_with("data:") && is_allowed_data_image(&lower))
+                    {
+                        Some(Cow::Borrowed(value))
+                    } else {
+                        None
+                    }
+                }
+                ("a", "href") => {
+                    if has_scheme(&lower, &["http://", "https://", "mailto:"]) {
+                        Some(Cow::Borrowed(value))
+                    } else {
+                        None
+                    }
+                }
+                (_, "src" | "href") => None,
+                _ => Some(Cow::Borrowed(value)),
+            }
+        });
+
+    builder.clean(raw_html).to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +332,32 @@ mod tests {
         assert!(out.contains("hi"));
         assert!(!out.contains("alert"));
         assert!(!out.contains("<script"));
+    }
+
+    #[test]
+    fn removes_php_processing_instructions() {
+        let out = clean("<p>ok</p><?php system('id'); ?>", false);
+        assert!(out.contains("ok"));
+        assert!(!out.contains("php"));
+        assert!(!out.contains("system"));
+    }
+
+    #[test]
+    fn compose_sanitizer_keeps_safe_styles_and_strips_attacks() {
+        let raw = r#"<p style="font-family:Helvetica;color:#112233;background:url(https://evil.test/x);text-align:center" onclick="alert(1)">Hello <strong>world</strong></p><script>evil()</script><?php echo 1; ?><a href="javascript:alert(1)">bad</a><a href="https://example.com">good</a><img src="https://tracker.test/p.gif"><img src="cid:img1@local">"#;
+        let out = sanitize_compose_html(raw);
+        assert!(out.contains("font-family:Helvetica"));
+        assert!(out.contains("color:#112233"));
+        assert!(out.contains("text-align:center"));
+        assert!(out.contains("<strong>world</strong>"));
+        assert!(out.contains("https://example.com"));
+        assert!(out.contains("cid:img1@local"));
+        assert!(!out.contains("evil.test"));
+        assert!(!out.contains("onclick"));
+        assert!(!out.contains("script"));
+        assert!(!out.contains("php"));
+        assert!(!out.contains("javascript:"));
+        assert!(!out.contains("tracker.test"));
     }
 
     #[test]

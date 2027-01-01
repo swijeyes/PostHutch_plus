@@ -32,6 +32,8 @@ struct ViewerMessage {
     QString documentHtml;
     QVector<AttachmentChipInfo> attachments;
     int blockedRemoteImagesCount = 0;
+    bool remoteAllowed = false;
+    bool suspiciousFrom = false;
 };
 
 class MessageViewer : public QWidget {
@@ -89,6 +91,8 @@ private:
     QWidget *m_emptyPane = nullptr;
     QLabel *m_emptyLabel = nullptr;
     qint64 m_currentCidMessageId = 0;
+    bool m_remoteAllowedFlag = false;
+    bool m_pdfPreviewOptIn = false;
 };
 
 } // namespace posthutch
