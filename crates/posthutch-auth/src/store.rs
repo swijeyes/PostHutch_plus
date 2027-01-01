@@ -136,6 +136,7 @@ impl KeychainStore {
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[allow(clippy::unused_self)]
     fn entry(&self, _id: &SecretId) -> Result<keyring_core::Entry, AuthError> {
         Err(AuthError::Keychain(
             "no keychain backend for this platform yet".to_owned(),
@@ -148,6 +149,7 @@ impl KeychainStore {
     }
 
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[allow(clippy::unused_self)]
     fn legacy_entry(&self, _id: &SecretId) -> Result<keyring_core::Entry, AuthError> {
         Err(AuthError::Keychain(
             "no keychain backend for this platform yet".to_owned(),
