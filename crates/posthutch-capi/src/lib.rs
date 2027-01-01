@@ -1006,11 +1006,7 @@ pub struct SafeCoreBridge {
 impl SafeCoreBridge {
     /// Opens the mail core at `data_dir` using the OS credential store (or
     /// in-memory secrets when `use_memory_secrets` is true).
-    pub fn open<F>(
-        data_dir: &str,
-        use_memory_secrets: bool,
-        on_event: F,
-    ) -> Result<Self, String>
+    pub fn open<F>(data_dir: &str, use_memory_secrets: bool, on_event: F) -> Result<Self, String>
     where
         F: Fn(String) + Send + Sync + 'static,
     {
@@ -1028,8 +1024,8 @@ impl SafeCoreBridge {
         } else {
             ffi::SecretBackend::Keychain
         };
-        let core = ffi::PosthutchCore::new(data_dir.to_owned(), secrets)
-            .map_err(|e| e.to_string())?;
+        let core =
+            ffi::PosthutchCore::new(data_dir.to_owned(), secrets).map_err(|e| e.to_string())?;
         core.set_observer(Arc::new(FnObserver(on_event)));
         let callback_state = Arc::new(CallbackState {
             target: Mutex::new(None),
@@ -1050,7 +1046,11 @@ impl SafeCoreBridge {
     }
 
     /// Fetches an allow-listed inline image part by `content_id`.
-    pub fn inline_part(&self, message_id: i64, content_id: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+    pub fn inline_part(
+        &self,
+        message_id: i64,
+        content_id: &str,
+    ) -> Result<Option<(String, Vec<u8>)>, String> {
         self.handle
             .core
             .inline_part(message_id, content_id.to_owned())
@@ -1059,7 +1059,11 @@ impl SafeCoreBridge {
     }
 
     /// Fetches raw attachment bytes for saving to disk.
-    pub fn attachment_data(&self, message_id: i64, index: u32) -> Result<(Option<String>, String, Vec<u8>), String> {
+    pub fn attachment_data(
+        &self,
+        message_id: i64,
+        index: u32,
+    ) -> Result<(Option<String>, String, Vec<u8>), String> {
         self.handle
             .core
             .attachment_data(message_id, index)

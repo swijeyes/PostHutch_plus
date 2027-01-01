@@ -107,8 +107,7 @@ impl KeychainStore {
         }
         #[cfg(target_os = "windows")]
         {
-            let inner =
-                windows_native_keyring_store::Store::new().map_err(|e| keychain_err(&e))?;
+            let inner = windows_native_keyring_store::Store::new().map_err(|e| keychain_err(&e))?;
             Ok(Self { inner })
         }
         #[cfg(not(any(target_os = "macos", target_os = "windows")))]

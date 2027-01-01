@@ -239,10 +239,8 @@ pub(crate) async fn message_body(
                 return None;
             }
             let text = std::str::from_utf8(slice).ok()?;
-            let name = validate::display_text(
-                a.filename.as_deref().unwrap_or("attachment.txt"),
-                255,
-            );
+            let name =
+                validate::display_text(a.filename.as_deref().unwrap_or("attachment.txt"), 255);
             Some((name, text.replace("\r\n", "\n"), truncated))
         })
         .take(8)
