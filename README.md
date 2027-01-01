@@ -1,6 +1,6 @@
 # Posthutch+
 
-**Posthutch+** is an offline-first, memory-safe desktop email client built on a shared Rust mail engine with native desktop interfaces for macOS, Windows and Linux.
+**Posthutch+** is a desktop email client for regular computer users that eschews modern web-inspired user-interface designs. As such, it provides native desktop interfaces for multiple platforms: macOS, Windows and Linux.
 
 ![Posthutch+ UI Themes: Classic App, Modern Flat and Ultra Modern](docs/screenshots/ui-collage.png)
 
