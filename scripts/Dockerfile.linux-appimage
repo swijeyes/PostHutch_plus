@@ -1,0 +1,55 @@
+FROM --platform=linux/amd64 ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
+    cmake \
+    curl \
+    desktop-file-utils \
+    file \
+    git \
+    libdbus-1-dev \
+    libgl1-mesa-dev \
+    libnss3 \
+    libqt6svg6-dev \
+    libsecret-1-dev \
+    libxkbcommon-dev \
+    ninja-build \
+    patchelf \
+    pkg-config \
+    qt6-base-dev \
+    qt6-base-dev-tools \
+    qt6-l10n-tools \
+    qt6-webengine-dev \
+    qt6-webengine-dev-tools \
+    squashfs-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Rust stable
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH
+
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+
+# Install linuxdeploy + linuxdeploy-plugin-qt (extracted so no FUSE is needed in Docker)
+RUN mkdir -p /opt/linuxdeploy && cd /opt/linuxdeploy && \
+    curl -sSL -o linuxdeploy-x86_64.AppImage \
+      https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage && \
+    curl -sSL -o linuxdeploy-plugin-qt-x86_64.AppImage \
+      https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage && \
+    chmod +x *.AppImage && \
+    ./linuxdeploy-x86_64.AppImage --appimage-extract && mv squashfs-root linuxdeploy && \
+    ./linuxdeploy-plugin-qt-x86_64.AppImage --appimage-extract && mv squashfs-root linuxdeploy-plugin-qt && \
+    rm -f *.AppImage && \
+    ln -sf /opt/linuxdeploy/linuxdeploy/AppRun /usr/local/bin/linuxdeploy && \
+    ln -sf /opt/linuxdeploy/linuxdeploy-plugin-qt/AppRun /usr/local/bin/linuxdeploy-plugin-qt
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libqt6opengl6-dev \
+    qt6-declarative-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace

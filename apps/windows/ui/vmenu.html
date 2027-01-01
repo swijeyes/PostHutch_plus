@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Posthutch+ Menu</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  :root {
+    --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    --ph-red: #c2241b;
+    --ph-red-hi: #d43228;
+    --ph-red-lo: #981912;
+    --ph-red-border: #7f140e;
+    --vmenu-icon: 17px;
+    --vmenu-text: 12px;
+    --vmenu-title-h: 30px;
+    --vmenu-item-h: 27px;
+    --vmenu-status-h: 28px;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    background: transparent;
+  }
+  .vmenu {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #e9ecf1;
+    border: 1px solid #687283;
+    color: #1e242d;
+  }
+  body.theme-modern .vmenu {
+    background: #f6f7f9;
+    border: 1px solid #b4bdcb;
+    border-radius: 8px;
+  }
+  body.theme-ultra .vmenu,
+  body.dark .vmenu {
+    background: #1b202b;
+    border: 1px solid #3c475c;
+    color: #e2e8f0;
+  }
+  body.theme-ultra .vmenu { border-radius: 10px; }
+
+  .vmenu__title {
+    height: var(--vmenu-title-h);
+    flex-shrink: 0;
+    background: linear-gradient(180deg, var(--ph-red-hi) 0%, var(--ph-red) 55%, var(--ph-red-lo) 100%);
+    border-bottom: 1px solid var(--ph-red-border);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: calc(var(--vmenu-text) + 0.5px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 9px;
+    cursor: grab;
+    text-shadow: 0 1px 1px rgba(0,0,0,0.35);
+  }
+  .vmenu__title:active { cursor: grabbing; }
+  .vmenu__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .vmenu__icon {
+    width: var(--vmenu-icon);
+    height: var(--vmenu-icon);
+    border-radius: 3px;
+  }
+  .vmenu__grip {
+    opacity: 0.8;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .vmenu__list {
+    flex: 1;
+    padding: 3px 0;
+  }
+  .vmenu__item {
+    width: 100%;
+    height: var(--vmenu-item-h);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 11px;
+    font: var(--vmenu-text) var(--font-ui);
+    color: inherit;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+  }
+  .vmenu__item.brand-item { font-weight: 700; }
+  .vmenu__item:hover,
+  .vmenu__item.open {
+    background: var(--ph-red);
+    color: #ffffff;
+  }
+  .vmenu__sep {
+    height: 1px;
+    margin: 3px 8px;
+    background: #c5ccd8;
+  }
+  body.dark .vmenu__sep,
+  body.theme-ultra .vmenu__sep { background: #30394b; }
+  .vmenu__arrow { font-size: 10px; opacity: 0.78; }
+
+  .vmenu__status {
+    height: var(--vmenu-status-h);
+    flex-shrink: 0;
+    padding: 0 10px 2px;
+    font-size: calc(var(--vmenu-text) - 1.5px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #dde1e8;
+    border-top: 1px solid #bcc3cf;
+    color: #4b5563;
+  }
+  body.theme-modern .vmenu__status { background: #edf0f5; border-top-color: #dce1ea; color: #64748b; }
+  body.dark .vmenu__status,
+  body.theme-ultra .vmenu__status { background: #151922; border-top-color: #2c3445; color: #94a3b8; }
+  .vmenu__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #22c55e;
+    display: inline-block;
+    margin-right: 5px;
+  }
+</style>
+</head>
+<body class="theme-classic">
+  <div class="vmenu">
+    <div class="vmenu__title" id="dragBar">
+      <span class="vmenu__brand">
+        <img class="vmenu__icon" src="/icon.png" alt="" />
+        <span>Posthutch+</span>
+      </span>
+      <span class="vmenu__grip">⋮⋮</span>
+    </div>
+    <div class="vmenu__list">
+      <button class="vmenu__item brand-item" data-menu="posthutch"><span>Posthutch+</span><span class="vmenu__arrow">▸</span></button>
+      <div class="vmenu__sep"></div>
+      <button class="vmenu__item" data-menu="file"><span>File</span><span class="vmenu__arrow">▸</span></button>
+      <button class="vmenu__item" data-menu="edit"><span>Edit</span><span class="vmenu__arrow">▸</span></button>
+      <button class="vmenu__item" data-menu="mailbox"><span>Mailbox</span><span class="vmenu__arrow">▸</span></button>
+      <button class="vmenu__item" data-menu="message"><span>Message</span><span class="vmenu__arrow">▸</span></button>
+      <button class="vmenu__item" data-menu="view"><span>View</span><span class="vmenu__arrow">▸</span></button>
+      <button class="vmenu__item" data-menu="window"><span>Window</span><span class="vmenu__arrow">▸</span></button>
+      <button class="vmenu__item" data-menu="help"><span>Help</span><span class="vmenu__arrow">▸</span></button>
+    </div>
+    <div class="vmenu__status">
+      <span><span class="vmenu__dot" id="syncDot"></span><span id="syncText">Ready</span></span>
+      <span id="unreadText">0 unread</span>
+    </div>
+  </div>
+  <script>
+    function post(msg) {
+      if (window.ipc) window.ipc.postMessage(JSON.stringify(msg));
+    }
+    document.getElementById('dragBar').addEventListener('mousedown', (e) => {
+      if (e.button === 0) post({ type: 'drag_vmenu' });
+    });
+    let activeKey = null;
+    document.querySelectorAll('.vmenu__item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.menu;
+        if (activeKey === key) {
+          activeKey = null;
+          btn.classList.remove('open');
+          post({ type: 'close_submenu' });
+        } else {
+          document.querySelectorAll('.vmenu__item').forEach(b => b.classList.remove('open'));
+          activeKey = key;
+          btn.classList.add('open');
+          const rect = btn.getBoundingClientRect();
+          post({ type: 'open_submenu', menu: key, offsetY: Math.round(rect.top) });
+        }
+      });
+    });
+    window.__phClearActive = () => {
+      activeKey = null;
+      document.querySelectorAll('.vmenu__item').forEach(b => b.classList.remove('open'));
+    };
+    window.__phApplyTheme = (theme, dark, iconPx, textPt) => {
+      document.body.className = 'theme-' + theme + (dark ? ' dark' : '');
+      const r = document.documentElement.style;
+      const ic = Math.max(12, Math.min(28, Number(iconPx) || 17));
+      const tx = Math.max(10, Math.min(16, Number(textPt) || 12));
+      r.setProperty('--vmenu-icon', ic + 'px');
+      r.setProperty('--vmenu-text', tx + 'px');
+      r.setProperty('--vmenu-title-h', Math.max(30, ic + 13) + 'px');
+      r.setProperty('--vmenu-item-h', Math.max(24, Math.round(tx * 2.25)) + 'px');
+      r.setProperty('--vmenu-status-h', Math.max(28, tx + 16) + 'px');
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'q' || e.key === 'Q')) {
+        e.preventDefault();
+        post({ type: 'app_quit' });
+      }
+    });
+    window.__phSetStatus = (syncText, unread) => {
+      document.getElementById('syncText').textContent = syncText || 'Ready';
+      document.getElementById('unreadText').textContent = unread + ' unread';
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+[package]
+name = "posthutch-imap"
+description = "IMAP session, TLS, auth, CONDSTORE/QRESYNC sync, and IDLE for Posthutch+."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# Exposes `testserver` (in-process fake IMAP server with runtime TLS
+# material) to other crates' tests. Enable only from [dev-dependencies].
+test-server = ["dep:rcgen", "dep:time", "tokio/sync"]
+
+[dependencies]
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["net", "io-util", "time", "macros", "rt"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+posthutch-auth = { version = "1.0.0", path = "../posthutch-auth" }
+posthutch-core = { version = "1.0.0", path = "../posthutch-core" }
+posthutch-mime = { version = "1.0.0", path = "../posthutch-mime" }
+posthutch-store = { version = "1.0.0", path = "../posthutch-store" }
+zeroize = "1.9.1"
+rcgen = { version = "0.14.10", default-features = false, features = ["ring", "pem"], optional = true }
+time = { version = "0.3.55", default-features = false, features = ["std"], optional = true }
+
+[dev-dependencies]
+posthutch-auth = { version = "1.0.0", path = "../posthutch-auth", features = ["test-roots"] }
+rcgen = { version = "0.14.10", default-features = false, features = ["ring", "pem"] }
+time = { version = "0.3.55", default-features = false, features = ["std"] }
+tokio = { version = "1.54.1", features = ["net", "io-util", "time", "macros", "rt", "rt-multi-thread", "sync"] }

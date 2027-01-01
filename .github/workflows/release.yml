@@ -1,0 +1,240 @@
+name: Release (Windows Portable & Linux AppImage)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag label for artifact filenames (e.g. v1)'
+        required: false
+        default: 'v1'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows-portable:
+    name: Windows x64 Portable (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Visual Studio developer environment (for rc.exe)
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/windows/target
+          key: ${{ runner.os }}-windows-portable-${{ hashFiles('apps/windows/Cargo.lock', 'Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-windows-portable-
+
+      - name: Generate Windows icon assets from icon/Posthutch.png
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "build/icons/hicolor/64x64/apps" | Out-Null
+          magick icon/Posthutch.png -resize 64x64 build/icons/hicolor/64x64/apps/posthutch.png
+          magick icon/Posthutch.png -define icon:auto-resize=256,128,64,48,32,16 build/icons/posthutch.ico
+
+      - name: Build single portable Windows executable (per-user %APPDATA% settings)
+        shell: pwsh
+        run: |
+          $env:RUSTUP_TOOLCHAIN = "stable"
+          cargo build --manifest-path apps/windows/Cargo.toml --release
+
+      - name: Package portable .exe and SHA-256 checksum
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.tag || 'v1' }}" }
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          $outExe = "dist/Posthutch-$tag-windows-x64-portable.exe"
+          Copy-Item "apps/windows/target/release/Posthutch.exe" $outExe
+          $hash = (Get-FileHash $outExe -Algorithm SHA256).Hash.ToLower()
+          "$hash  Posthutch-$tag-windows-x64-portable.exe" | Out-File -Encoding ascii "$outExe.sha256"
+          Get-ChildItem dist
+
+      - name: Upload Windows portable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: dist/*
+
+  linux-appimage:
+    name: Linux x86_64 AppImage
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Qt6, WebEngine and AppImage packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            ca-certificates \
+            cmake \
+            curl \
+            desktop-file-utils \
+            file \
+            imagemagick \
+            libdbus-1-dev \
+            libgl1-mesa-dev \
+            libnss3 \
+            libqt6opengl6-dev \
+            libqt6svg6-dev \
+            libsecret-1-dev \
+            libxkbcommon-dev \
+            ninja-build \
+            patchelf \
+            pkg-config \
+            qt6-base-dev \
+            qt6-base-dev-tools \
+            qt6-declarative-dev \
+            qt6-l10n-tools \
+            qt6-webengine-dev \
+            qt6-webengine-dev-tools \
+            squashfs-tools
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-linux-appimage-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-linux-appimage-
+
+      - name: Install linuxdeploy and Qt plugin (extracted, no FUSE required)
+        run: |
+          mkdir -p /tmp/linuxdeploy-tools
+          cd /tmp/linuxdeploy-tools
+          curl -fsSL -o linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o linuxdeploy-plugin-qt-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x *.AppImage
+          ./linuxdeploy-x86_64.AppImage --appimage-extract
+          mv squashfs-root linuxdeploy
+          ./linuxdeploy-plugin-qt-x86_64.AppImage --appimage-extract
+          mv squashfs-root linuxdeploy-plugin-qt
+          sudo ln -sf /tmp/linuxdeploy-tools/linuxdeploy/AppRun /usr/local/bin/linuxdeploy
+          sudo ln -sf /tmp/linuxdeploy-tools/linuxdeploy-plugin-qt/AppRun /usr/local/bin/linuxdeploy-plugin-qt
+
+      - name: Generate Linux hicolor icon from icon/Posthutch.png
+        run: |
+          mkdir -p build/icons/hicolor/256x256/apps
+          convert icon/Posthutch.png -resize 256x256 build/icons/hicolor/256x256/apps/posthutch.png
+
+      - name: Build Rust posthutch-capi static library
+        run: |
+          export RUSTUP_TOOLCHAIN=stable
+          cargo build -p posthutch-capi --release
+
+      - name: Build Qt6 Posthutch+ desktop application
+        run: |
+          cmake -S apps/qt -B /tmp/qt-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPOSTHUTCH_CAPI_LIB="${{ github.workspace }}/target/release/libposthutch_capi.a"
+          cmake --build /tmp/qt-build --parallel "$(nproc)"
+
+      - name: Assemble AppDir and package AppImage
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            TAG="${{ inputs.tag || 'v1' }}"
+          fi
+          mkdir -p /tmp/AppDir/usr/bin \
+                   /tmp/AppDir/usr/share/applications \
+                   /tmp/AppDir/usr/share/icons/hicolor/256x256/apps \
+                   dist
+
+          cp /tmp/qt-build/Posthutch /tmp/AppDir/usr/bin/posthutch
+          chmod 0755 /tmp/AppDir/usr/bin/posthutch
+          cp build/icons/hicolor/256x256/apps/posthutch.png \
+             /tmp/AppDir/usr/share/icons/hicolor/256x256/apps/posthutch.png
+
+          cat > /tmp/AppDir/usr/share/applications/posthutch.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Posthutch+
+          Comment=Offline-first, memory-safe desktop email client
+          Exec=posthutch
+          Icon=posthutch
+          Terminal=false
+          Categories=Network;Email;
+          StartupWMClass=posthutch
+          EOF
+
+          OUT_APPIMAGE="${{ github.workspace }}/dist/Posthutch-${TAG}-x86_64.AppImage"
+          export QMAKE=/usr/bin/qmake6
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          export NO_STRIP=1
+          export OUTPUT="${OUT_APPIMAGE}"
+
+          linuxdeploy \
+            --appdir /tmp/AppDir \
+            --desktop-file /tmp/AppDir/usr/share/applications/posthutch.desktop \
+            --icon-file /tmp/AppDir/usr/share/icons/hicolor/256x256/apps/posthutch.png \
+            --plugin qt \
+            --output appimage
+
+          chmod 0755 "${OUT_APPIMAGE}"
+          (cd dist && sha256sum "Posthutch-${TAG}-x86_64.AppImage" > "Posthutch-${TAG}-x86_64.AppImage.sha256")
+          ls -lh dist/
+
+      - name: Upload Linux AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: dist/*
+
+  publish-release:
+    name: Attach binaries to GitHub Release
+    needs: [windows-portable, linux-appimage]
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows portable artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-portable
+          path: dist
+
+      - name: Download Linux AppImage artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-appimage
+          path: dist
+
+      - name: Create or update GitHub Release and attach binaries
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -lh dist/
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" dist/* \
+              --repo "${{ github.repository }}" \
+              --title "Posthutch+ ${TAG}" \
+              --notes "Posthutch+ ${TAG} release binaries: Windows x64 portable executable (single .exe with per-user settings in %APPDATA%\Posthutch) and Linux x86_64 AppImage."
+          fi

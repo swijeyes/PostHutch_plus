@@ -1,0 +1,5 @@
+/* Human-facing application name shown by Finder, the Dock, and the menu bar.
+   The machine identifiers all use the "posthutch" stem; this is the only
+   place the display "+" belongs. */
+"CFBundleDisplayName" = "Posthutch+";
+"CFBundleName" = "Posthutch+";

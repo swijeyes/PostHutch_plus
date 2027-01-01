@@ -1,0 +1,20 @@
+From: News <news@example.com>
+To: bob@example.com
+Subject: Weekly digest
+Date: Wed, 03 Jan 2024 12:00:00 +0000
+Message-ID: <digest-3@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+This week: three new things happened.
+
+--b1
+Content-Type: text/html; charset=utf-8
+
+<html><body><h1>This week</h1><p>three new things happened.</p>
+<a href="https://example.com/read">Read more</a></body></html>
+
+--b1--

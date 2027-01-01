@@ -1,0 +1,45 @@
+[package]
+name = "posthutch-auth"
+description = "Keychain-backed secret storage, OAuth2 (PKCE), and SASL mechanisms for Posthutch+."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# Test-only extra trust anchors (TrustPolicy::SystemWithTestRoots). Enable
+# only from [dev-dependencies]; never in a shipped build.
+test-roots = []
+
+[dependencies]
+base64 = "0.22.1"
+keyring-core = "1.0.1"
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
+secrecy = "0.10.3"
+sha2 = "0.10.9"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["net", "time"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+posthutch-core = { version = "1.0.0", path = "../posthutch-core" }
+zeroize = "1.9.1"
+
+# The OS keychain backend. Only macOS is wired up today; Windows/Linux stores
+# are added with their shells (the Linux Secret Service stack currently pulls
+# unmaintained zbus/zvariant crates, see docs/DECISIONS.md).
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.2", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1.0"
+
+[dev-dependencies]
+# Runtime for the TLS downgrade test (a raw TCP server answering the
+# ClientHello with an SSLv3/TLS 1.0/TLS 1.1 ServerHello).
+tokio = { version = "1.54.1", features = ["net", "time", "io-util", "rt", "macros"] }

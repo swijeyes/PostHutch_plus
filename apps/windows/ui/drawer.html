@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Mailboxes</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  :root {
+    --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    --accent: #1b74e8;
+    --chrome-bg: #e5e8ee;
+    --well-bg: #eef1f6;
+    --outer-line: #687283;
+    --rim-bg: #cfd5df;
+    --inner-line: #9ea7b7;
+    --border-lo: #a6aebc;
+    --border-hi: #ffffff;
+    --text: #1e242d;
+    --muted: #556070;
+    --btn-bg: linear-gradient(180deg, #f8f9fb, #dfe3ea);
+  }
+  body.scheme-cool_slate { --chrome-bg: #dde5f0; --well-bg: #e8eef6; --rim-bg: #c6d0de; }
+  body.scheme-slate_grey { --chrome-bg: #d8dce2; --well-bg: #e4e7ec; --rim-bg: #c2c6cd; }
+  body.dark {
+    --chrome-bg: #1f242f;
+    --well-bg: #181c26;
+    --outer-line: #111419;
+    --rim-bg: #2a2f3a;
+    --inner-line: #404858;
+    --border-lo: #151922;
+    --border-hi: #3a4252;
+    --text: #e6ecf5;
+    --muted: #94a3b8;
+    --btn-bg: #2a3140;
+  }
+
+  /* macOS-style Blue Gel / Neutral Grey / Flat Scrollbars with Arrow Buttons */
+  ::-webkit-scrollbar { width: 15px; height: 15px; }
+  ::-webkit-scrollbar-track:vertical {
+    background: linear-gradient(to right, #dedede, #f7f7f7);
+    box-shadow: inset 1px 0 0 #b9b9b9;
+  }
+  body.dark ::-webkit-scrollbar-track:vertical {
+    background: linear-gradient(to right, #1a1a1c, #2a2a2d);
+    box-shadow: inset 1px 0 0 #0d0d0e;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-clip: padding-box;
+    min-height: 24px;
+    box-shadow: inset 0 0 0 1px #5a7bab;
+    background-image: linear-gradient(to right, #6a8ec2 0%, #93b3dd 30%, #d3e2f4 45%, #b3cbea 55%, #87a8d6 80%, #6d90c3 100%);
+  }
+  body.dark ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #22385a;
+    background-image: linear-gradient(to right, #3d5a86 0%, #5a78a6 30%, #8aa6cb 45%, #6f8db8 55%, #4a6894 80%, #3d5a86 100%);
+  }
+  body.scroll-neutral_grey ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #5d646d;
+    background-image: linear-gradient(to right, #6f7782 0%, #a3a9b1 30%, #d6dade 45%, #b9bec5 55%, #8c939c 80%, #727a85 100%);
+  }
+  body.dark.scroll-neutral_grey ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #202326;
+    background-image: linear-gradient(to right, #45494f 0%, #6a6f76 30%, #8f959c 45%, #777c83 55%, #55595f 80%, #45494f 100%);
+  }
+  body.scroll-flat ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #78bbff;
+    background-image: linear-gradient(to right, #78bbff, #78bbff);
+  }
+  body.dark.scroll-flat ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #7b7b7f;
+    background-image: linear-gradient(to right, #7b7b7f, #7b7b7f);
+  }
+  ::-webkit-scrollbar-button { display: none; width: 15px; height: 15px; box-shadow: inset 0 0 0 1px #5a7bab; }
+  body.arrows-together ::-webkit-scrollbar-button:end:decrement,
+  body.arrows-together ::-webkit-scrollbar-button:end:increment { display: block; }
+  body.arrows-split ::-webkit-scrollbar-button:start:decrement,
+  body.arrows-split ::-webkit-scrollbar-button:end:increment { display: block; }
+  ::-webkit-scrollbar-button:vertical:decrement {
+    background: conic-gradient(from 141deg at 50% 0, #2a4670 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #6a8ec2 0%, #93b3dd 30%, #d3e2f4 45%, #b3cbea 55%, #87a8d6 80%, #6d90c3 100%);
+  }
+  ::-webkit-scrollbar-button:vertical:increment {
+    background: conic-gradient(from -39deg at 50% 100%, #2a4670 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #6a8ec2 0%, #93b3dd 30%, #d3e2f4 45%, #b3cbea 55%, #87a8d6 80%, #6d90c3 100%);
+  }
+  body.scroll-neutral_grey ::-webkit-scrollbar-button { box-shadow: inset 0 0 0 1px #5d646d; }
+  body.scroll-neutral_grey ::-webkit-scrollbar-button:vertical:decrement {
+    background: conic-gradient(from 141deg at 50% 0, #2b3036 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #6f7782 0%, #a3a9b1 30%, #d6dade 45%, #b9bec5 55%, #8c939c 80%, #727a85 100%);
+  }
+  body.scroll-neutral_grey ::-webkit-scrollbar-button:vertical:increment {
+    background: conic-gradient(from -39deg at 50% 100%, #2b3036 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #6f7782 0%, #a3a9b1 30%, #d6dade 45%, #b9bec5 55%, #8c939c 80%, #727a85 100%);
+  }
+  body.scroll-flat ::-webkit-scrollbar-button { box-shadow: inset 0 0 0 1px #78bbff; }
+  body.scroll-flat ::-webkit-scrollbar-button:vertical:decrement {
+    background: conic-gradient(from 141deg at 50% 0, #0a84ff 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #b6daff, #b6daff);
+  }
+  body.scroll-flat ::-webkit-scrollbar-button:vertical:increment {
+    background: conic-gradient(from -39deg at 50% 100%, #0a84ff 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #b6daff, #b6daff);
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    background: var(--rim-bg);
+    color: var(--text);
+  }
+  .drawer-outer {
+    width: 100%;
+    height: 100%;
+    padding: 3px;
+    background: var(--rim-bg);
+    border: 1px solid var(--outer-line);
+    display: flex;
+  }
+  .drawer-inner {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--inner-line);
+    background: var(--chrome-bg);
+    padding: 7px 7px 6px;
+    gap: 6px;
+  }
+  .drawer-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    padding: 0 2px;
+  }
+  .drawer-well {
+    flex: 1;
+    min-height: 0;
+    background: var(--well-bg);
+    border-top: 1px solid var(--border-lo);
+    border-left: 1px solid var(--border-lo);
+    border-right: 1px solid var(--border-hi);
+    border-bottom: 1px solid var(--border-hi);
+    overflow-y: scroll;
+    padding: 4px 0;
+  }
+  .acct-hdr {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 7px 10px 3px;
+    text-transform: uppercase;
+  }
+  .mb-item {
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-size: var(--sb-text, 12px);
+    gap: 6px;
+  }
+  .mb-left { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+  .mb-left svg { width: var(--sb-icon, 15px); height: var(--sb-icon, 15px); flex-shrink: 0; }
+  .mb-item:hover { background: rgba(128,128,128,0.12); }
+  .mb-item.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .mb-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: rgba(128,128,128,0.22);
+  }
+  body.unread-plain .mb-badge { background: transparent; padding: 0 2px; }
+  .mb-item.active .mb-badge { background: rgba(255,255,255,0.28); color: #fff; }
+  .drawer-tools {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .tool-btn {
+    height: 22px;
+    min-width: 26px;
+    padding: 0 6px;
+    font: 12px var(--font-ui);
+    font-weight: 600;
+    background: var(--btn-bg);
+    color: var(--text);
+    border-top: 1px solid var(--border-hi);
+    border-left: 1px solid var(--border-hi);
+    border-right: 1px solid var(--border-lo);
+    border-bottom: 1px solid var(--border-lo);
+    cursor: pointer;
+  }
+  .tool-btn:active {
+    border-top: 1px solid var(--border-lo);
+    border-left: 1px solid var(--border-lo);
+    border-right: 1px solid var(--border-hi);
+    border-bottom: 1px solid var(--border-hi);
+  }
+</style>
+</head>
+<body class="scheme-aluminium scroll-blue_gel arrows-together unread-pills">
+  <div class="drawer-outer">
+    <div class="drawer-inner">
+      <div class="drawer-hdr">
+        <span>MAILBOXES</span>
+        <span id="acctCount">0 accounts</span>
+      </div>
+      <div class="drawer-well" id="well"></div>
+      <div class="drawer-tools">
+        <button class="tool-btn" id="btnAdd" title="Add Account">+</button>
+        <button class="tool-btn" id="btnSync" title="Sync Mail">↻</button>
+        <button class="tool-btn" id="btnPrefs" title="Preferences">⚙</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    function post(msg) { if (window.ipc) window.ipc.postMessage(JSON.stringify(msg)); }
+    function folderSvg(name, role) {
+      const r = (role || name || '').toLowerCase();
+      if (r.includes('inbox')) return `<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2" fill="#dbeafe" stroke="#2563eb" stroke-width="1.3"/><path d="M2.5 11h4.2l1.3 2h4l1.3-2h4.2" fill="none" stroke="#2563eb" stroke-width="1.3"/></svg>`;
+      if (r.includes('draft')) return `<svg viewBox="0 0 20 20"><rect x="4" y="2.5" width="12" height="15" rx="1.5" fill="#fef3c7" stroke="#d97706" stroke-width="1.3"/><path d="M6.5 7h7M6.5 10h6M6.5 13h4" stroke="#d97706" stroke-width="1.2"/></svg>`;
+      if (r.includes('sent')) return `<svg viewBox="0 0 20 20"><path d="M2.5 9.5L17.5 3l-3.8 14-4.2-4.4z" fill="#dcfce7" stroke="#16a34a" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
+      if (r.includes('archive')) return `<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="3.5" rx="1" fill="#fef3c7" stroke="#b45309" stroke-width="1.3"/><path d="M4 7.5v8.5h12V7.5" fill="#fef3c7" stroke="#b45309" stroke-width="1.3"/></svg>`;
+      if (r.includes('spam') || r.includes('junk')) return `<svg viewBox="0 0 20 20"><path d="M10 3L2.5 16.5h15z" fill="#fee2e2" stroke="#dc2626" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 8v4M10 14.3v.6" stroke="#dc2626" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+      if (r.includes('trash') || r.includes('deleted')) return `<svg viewBox="0 0 20 20"><path d="M4 6h12M7.5 3.5h5M5.5 6l.8 10.5h7.4L14.5 6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+      return `<svg viewBox="0 0 20 20"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h4.2l1.5 1.8h6.3A1.5 1.5 0 0 1 17.5 7.8v7.7a1.5 1.5 0 0 1-1.5 1.5h-12a1.5 1.5 0 0 1-1.5-1.5V6z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.3"/></svg>`;
+    }
+    window.__phSetMailboxes = (payload) => {
+      const well = document.getElementById('well');
+      well.innerHTML = '';
+      const accts = payload.accounts || [];
+      const curMb = payload.currentMailboxId || 0;
+      document.getElementById('acctCount').textContent = accts.length === 1 ? '1 account' : (accts.length + ' accounts');
+      for (const a of accts) {
+        const hdr = document.createElement('div');
+        hdr.className = 'acct-hdr';
+        hdr.textContent = a.label;
+        well.appendChild(hdr);
+        for (const mb of (a.mailboxes || [])) {
+          const row = document.createElement('div');
+          row.className = 'mb-item' + (mb.id === curMb ? ' active' : '');
+          row.innerHTML = `<span class="mb-left">${folderSvg(mb.name, mb.role)}<span></span></span>` +
+                          (mb.unread > 0 ? `<span class="mb-badge">${mb.unread}</span>` : '');
+          row.querySelector('.mb-left span').textContent = mb.name;
+          row.onclick = () => post({ type: 'drawer_select', accountId: a.id, mailboxId: mb.id, name: mb.name });
+          well.appendChild(row);
+        }
+      }
+    };
+    window.__phApplyDrawerStyle = (s) => {
+      document.body.className = [
+        'scheme-' + (s.classicScheme || 'aluminium'),
+        'scroll-' + (s.scrollStyle || 'blue_gel'),
+        'arrows-' + (s.scrollArrows || 'together'),
+        'unread-' + (s.unreadStyle || 'pills'),
+        s.dark ? 'dark' : ''
+      ].filter(Boolean).join(' ');
+      const r = document.documentElement.style;
+      r.setProperty('--sb-text', Math.max(10, Math.min(18, Number(s.sidebarTextSize) || 12)) + 'px');
+      r.setProperty('--sb-icon', Math.max(12, Math.min(24, Number(s.sidebarIconSize) || 15)) + 'px');
+    };
+    document.getElementById('btnAdd').onclick = () => post({ type: 'drawer_action', action: 'add_account' });
+    document.getElementById('btnSync').onclick = () => post({ type: 'drawer_action', action: 'sync_all' });
+    document.getElementById('btnPrefs').onclick = () => post({ type: 'drawer_action', action: 'preferences' });
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'q' || e.key === 'Q')) {
+        e.preventDefault();
+        post({ type: 'app_quit' });
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# cargo-fuzz generated artifacts (keep targets + Cargo.toml/lock, not corpora)
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+
+# The bindgen build tool's own workspace target dir
+/crates/posthutch-ffi/bindgen/target/
+
+# Generated UniFFI bindings (regenerated from the .udl / proc-macros)
+/apps/macos/Generated/
+
+# Xcode (project.yml is the source of truth; the .xcodeproj is generated)
+/apps/macos/*.xcodeproj/
+/apps/macos/build/
+/apps/macos/DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Generated icon assets (derived from icon/xmail_icon_notext.png by scripts/make-icons.sh)
+/apps/macos/Posthutch/Assets.xcassets/AppIcon.appiconset/*.png
+/build/icons/
+/build/swift/
+
+# Secrets and local config — never commit real credentials or OAuth secrets
+*.pem
+*.key
+.env
+.env.*
+secrets.toml
+oauth-clients.local.toml
+
+# macOS
+.DS_Store
+
+# Editor / tooling
+.idea/
+*.swp
+/.claude/settings.local.json
+# Packaged builds (just dmg); binaries are never committed.
+/release/
+build/snapshots/

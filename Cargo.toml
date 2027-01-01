@@ -1,0 +1,72 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/posthutch-core",
+    "crates/posthutch-imap",
+    "crates/posthutch-pop3",
+    "crates/posthutch-smtp",
+    "crates/posthutch-mime",
+    "crates/posthutch-store",
+    "crates/posthutch-auth",
+    "crates/posthutch-ffi",
+    "crates/posthutch-capi",
+]
+# The fuzz crate is its own workspace (keeps libFuzzer out of normal builds).
+# So is the UniFFI bindgen tool: it is build-time only, and keeping it out of
+# the app's dependency graph keeps its template engine out of the app's
+# lockfile (ADR-0028).
+exclude = ["fuzz", "crates/posthutch-ffi/bindgen", "apps/windows"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.88"
+license = "AGPL-3.0-or-later"
+authors = ["Sanjeeva Wijeyesakere"]
+repository = "https://github.com/swijeyes/PostHutch_plus"
+publish = false
+
+# Shared dependency versions live here so every crate pins the same line.
+# Dependencies are added phase by phase; each new one gets a justification in
+# docs/DEPENDENCIES.md and must pass `cargo deny`.
+[workspace.dependencies]
+
+# Lints applied across the workspace. Individual crates opt in with
+# `[lints] workspace = true`. Parser/protocol crates tighten these further in
+# their own lib.rs with crate-level `#![deny(...)]` attributes.
+# NOTE: `unsafe_code` is NOT forbidden here. A workspace `forbid` cannot be
+# relaxed by the ffi crate, so each non-ffi crate declares
+# `#![forbid(unsafe_code)]` in its own lib.rs instead (see the plan, Section 2).
+[workspace.lints.rust]
+missing_debug_implementations = "warn"
+rust_2018_idioms = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Deny the panic-on-untrusted-input footguns everywhere; parser crates are the
+# primary target but keeping them workspace-wide costs nothing.
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+# Pedantic lints that fight idiomatic code more than they help.
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+# Our docs are full of product names ("Posthutch+") and protocol acronyms
+# (IMAP, CONDSTORE, QRESYNC, UIDL); backticking every one of them hurts
+# readability more than it helps.
+doc_markdown = "allow"
+# These crates are internal (publish = false), not a public API, so requiring
+# a prose `# Errors`/`# Panics` section on every fallible fn is noise. The
+# error *types* are still exhaustively documented. (See docs/DECISIONS.md.)
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

@@ -1,0 +1,88 @@
+# XcodeGen project for the Posthutch+ macOS shell.
+# The .xcodeproj is generated from this file (`just xcodegen`); only this text
+# is checked in, so the project stays reviewable.
+name: Posthutch
+
+options:
+  bundleIdPrefix: org.posthutch
+  # English is the source language; the String Catalog below holds every
+  # user-visible key (docs/LOCALIZATION.md).
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+  minimumXcodeGenVersion: "2.40.0"
+
+settings:
+  base:
+    # Display name "Posthutch+" lives in Info.plist / InfoPlist.strings; every
+    # machine identifier uses the "posthutch" stem (plan, "Naming" section).
+    PRODUCT_BUNDLE_IDENTIFIER: org.posthutch.desktop
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    # Security posture (plan, Section 7.5 / 9.4).
+    ENABLE_HARDENED_RUNTIME: YES
+    # Localisation: emit extraction data for String(localized:) and keep the
+    # String Catalog as the source of truth (docs/LOCALIZATION.md).
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    # Ad-hoc sign for local Phase 0 builds; real signing/notarisation is wired
+    # up in packaging. Ad-hoc ("-") still lets the App Sandbox take effect.
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+  configs:
+    # A shipped build must not carry get-task-allow (it lets same-user
+    # processes attach a debugger and read memory). Xcode injects it unless
+    # told not to; Debug keeps it for the debugger and UI tests.
+    Release:
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+targets:
+  Posthutch:
+    type: application
+    platform: macOS
+    # The .app wrapper is Posthutch.app; the executable inside is "posthutch".
+    scheme:
+      testTargets:
+        - PosthutchUITests
+    sources:
+      - path: Posthutch
+      # String Catalog of localisable strings (Xcode maintains it on build).
+      - path: Posthutch/Localizable.xcstrings
+        buildPhase: resources
+      # UniFFI bindings (gitignored; `just bindings` generates them).
+      - path: Generated/posthutch_ffi.swift
+    settings:
+      base:
+        PRODUCT_NAME: Posthutch
+        EXECUTABLE_NAME: posthutch
+        INFOPLIST_FILE: Posthutch/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Posthutch/Posthutch.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_PREVIEWS: NO
+        # Rust core: bindings module map + universal static library built by
+        # `just ffi-lib`, plus the system frameworks the Rust deps need.
+        SWIFT_INCLUDE_PATHS: "$(SRCROOT)/Generated"
+        OTHER_SWIFT_FLAGS: "-Xcc -fmodule-map-file=$(SRCROOT)/Generated/posthutch_ffiFFI.modulemap"
+        LIBRARY_SEARCH_PATHS: "$(SRCROOT)/build/ffi"
+        OTHER_LDFLAGS: "-lposthutch_ffi -framework Security -framework SystemConfiguration -framework CoreFoundation"
+
+  # XCUITests that need no mail server (docs/QA.md; `just build-ui-tests`,
+  # `just test-ui`). The app is launched with a throwaway data directory.
+  PosthutchUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: PosthutchUITests
+    dependencies:
+      - target: Posthutch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.example.xmailplus.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO

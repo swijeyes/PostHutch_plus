@@ -1,0 +1,19 @@
+[package]
+name = "posthutch-store"
+description = "SQLite schema, migrations, FTS5 search, and content-addressed blob store for Posthutch+."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rusqlite = { version = "0.41.0", features = ["bundled"] }
+sha2 = "0.10.9"
+thiserror = "2.0.21"
+posthutch-core = { version = "1.0.0", path = "../posthutch-core" }

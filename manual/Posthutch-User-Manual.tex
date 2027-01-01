@@ -1,0 +1,951 @@
+\documentclass[11pt,letterpaper,oneside]{book}
+
+% ============================================================================
+% Packages
+% ============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[default,semibold]{sourcesans}
+\usepackage[scaled=0.92]{inconsolata}
+\usepackage{microtype}
+\usepackage[
+  top=0.95in,
+  bottom=0.95in,
+  left=0.9in,
+  right=0.9in,
+  headheight=15pt
+]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{calc,positioning,shapes.geometric}
+\usepackage{titlesec}
+\usepackage{titletoc}
+\usepackage{fancyhdr}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{parskip}
+\usepackage[
+  colorlinks=true,
+  linkcolor=PostNavy,
+  urlcolor=PostRed,
+  citecolor=PostNavy,
+  bookmarks=true,
+  bookmarksopen=true,
+  bookmarksnumbered=true,
+  plainpages=false,
+  pdfpagelabels=true,
+  pdftitle={Posthutch+ User Manual},
+  pdfauthor={Sanjeeva Wijeyesakere},
+  pdfcreator={Sanjeeva Wijeyesakere},
+  pdfproducer={Sanjeeva Wijeyesakere},
+  pdfsubject={User Manual for Posthutch+ Desktop Email Client},
+  pdfkeywords={Posthutch+, email client, IMAP, POP3, SMTP, single-key shortcuts, Rust, manual}
+]{hyperref}
+
+% ============================================================================
+% Brand Palette (derived from the Posthutch+ pillar-box icon)
+% ============================================================================
+\definecolor{PostNavy}{HTML}{1B2A41}
+\definecolor{PostNavyDark}{HTML}{111B2B}
+\definecolor{PostNavyLight}{HTML}{2D4363}
+\definecolor{PostRed}{HTML}{C62828}
+\definecolor{PostRedSoft}{HTML}{FDECEA}
+\definecolor{PostGold}{HTML}{C89B3C}
+\definecolor{PostGoldSoft}{HTML}{FBF6E9}
+\definecolor{PostSlate}{HTML}{4A5568}
+\definecolor{PostMuted}{HTML}{6B7280}
+\definecolor{PostBorder}{HTML}{D6DCE5}
+\definecolor{PostPaper}{HTML}{F6F8FB}
+\definecolor{PostCodeBg}{HTML}{F2F4F8}
+\definecolor{PostBlueSoft}{HTML}{EDF4FC}
+
+% ============================================================================
+% Typography & Paragraph Spacing
+% ============================================================================
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\linespread{1.15}
+\setlist[itemize]{leftmargin=1.4em, itemsep=2.5pt, topsep=3pt}
+\setlist[enumerate]{leftmargin=1.6em, itemsep=2.5pt, topsep=3pt}
+
+% Inline keyboard key cap macro
+\newcommand{\keycap}[1]{%
+  \tikz[baseline=(key.base)]{%
+    \node[
+      draw=PostBorder,
+      fill=PostPaper,
+      rounded corners=2.5pt,
+      inner xsep=4.5pt,
+      inner ysep=1.5pt,
+      font=\ttfamily\footnotesize\bfseries,
+      text=PostNavy
+    ] (key) {#1};%
+  }%
+}
+
+% Inline menu path macro
+\newcommand{\menupath}[1]{\textbf{\textcolor{PostNavy}{#1}}}
+
+% Inline code macro
+\newcommand{\code}[1]{\colorbox{PostCodeBg}{\texttt{\small\textcolor{PostNavyDark}{#1}}}}
+
+% ============================================================================
+% Callout Boxes
+% ============================================================================
+\newtcolorbox{tipbox}[1][Tip]{
+  enhanced,
+  breakable,
+  colback=PostBlueSoft,
+  colframe=PostNavyLight,
+  coltitle=white,
+  fonttitle=\bfseries\small,
+  title=#1,
+  boxrule=0pt,
+  leftrule=3.5pt,
+  arc=3pt,
+  top=6pt,
+  bottom=6pt,
+  left=10pt,
+  right=10pt,
+  toptitle=3pt,
+  bottomtitle=3pt,
+  attach boxed title to top left={yshift=-2mm, xshift=4mm},
+  boxed title style={colback=PostNavyLight, arc=2pt, boxrule=0pt}
+}
+
+\newtcolorbox{securitybox}[1][Security Note]{
+  enhanced,
+  breakable,
+  colback=PostRedSoft,
+  colframe=PostRed,
+  coltitle=white,
+  fonttitle=\bfseries\small,
+  title=#1,
+  boxrule=0pt,
+  leftrule=3.5pt,
+  arc=3pt,
+  top=6pt,
+  bottom=6pt,
+  left=10pt,
+  right=10pt,
+  toptitle=3pt,
+  bottomtitle=3pt,
+  attach boxed title to top left={yshift=-2mm, xshift=4mm},
+  boxed title style={colback=PostRed, arc=2pt, boxrule=0pt}
+}
+
+\newtcolorbox{notebox}[1][Note]{
+  enhanced,
+  breakable,
+  colback=PostGoldSoft,
+  colframe=PostGold,
+  coltitle=PostNavyDark,
+  fonttitle=\bfseries\small,
+  title=#1,
+  boxrule=0pt,
+  leftrule=3.5pt,
+  arc=3pt,
+  top=6pt,
+  bottom=6pt,
+  left=10pt,
+  right=10pt,
+  toptitle=3pt,
+  bottomtitle=3pt,
+  attach boxed title to top left={yshift=-2mm, xshift=4mm},
+  boxed title style={colback=PostGold, arc=2pt, boxrule=0pt}
+}
+
+\newtcolorbox{codeblock}[1][]{
+  enhanced,
+  breakable,
+  colback=PostCodeBg,
+  colframe=PostBorder,
+  colbacktitle=PostNavy,
+  coltitle=white,
+  fonttitle=\bfseries\small,
+  boxrule=0.6pt,
+  arc=3pt,
+  top=6pt,
+  bottom=6pt,
+  left=10pt,
+  right=10pt,
+  fontupper=\ttfamily\small\color{PostNavyDark},
+  #1
+}
+
+% Framed screenshot helper
+\newcommand{\manualfigure}[3]{%
+  \begin{figure}[htbp]
+    \centering
+    \begin{tcolorbox}[
+      enhanced,
+      colback=white,
+      colframe=PostBorder,
+      boxrule=0.7pt,
+      arc=4pt,
+      left=4pt,
+      right=4pt,
+      top=4pt,
+      bottom=4pt,
+      width=#3
+    ]
+      \centering
+      \includegraphics[width=\linewidth]{#1}
+    \end{tcolorbox}
+    \caption{#2}
+  \end{figure}
+}
+
+% ============================================================================
+% Chapter & Section Styling
+% ============================================================================
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{PostNavy}}
+  {\fontsize{11}{13}\selectfont\textcolor{PostRed}{\MakeUppercase{\chaptertitlename\ \thechapter}}}
+  {4pt}
+  {\fontsize{23}{27}\selectfont}
+  [\vspace{4pt}\textcolor{PostGold}{\rule{\textwidth}{1.6pt}}]
+\titlespacing*{\chapter}{0pt}{-14pt}{16pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{PostNavy}}
+  {\textcolor{PostRed}{\thesection}}
+  {0.6em}
+  {}
+\titlespacing*{\section}{0pt}{14pt}{5pt}
+
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{PostNavyLight}}
+  {\thesubsection}
+  {0.5em}
+  {}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+
+% ============================================================================
+% Table of Contents Styling
+% ============================================================================
+\setcounter{tocdepth}{2}
+\titlecontents{chapter}
+  [0em]
+  {\addvspace{8pt}\bfseries\color{PostNavy}}
+  {\textcolor{PostRed}{\thecontentslabel}\hspace{0.8em}}
+  {}
+  {\hfill\bfseries\color{PostNavy}\contentspage}
+  [\vspace{2pt}\textcolor{PostBorder}{\titlerule[0.4pt]}]
+
+\titlecontents{section}
+  [1.8em]
+  {\addvspace{2pt}\normalfont\small\color{PostSlate}}
+  {\thecontentslabel\hspace{0.6em}}
+  {}
+  {\titlerule*[0.6pc]{.}\contentspage}
+
+\titlecontents{subsection}
+  [3.6em]
+  {\normalfont\footnotesize\color{PostMuted}}
+  {\thecontentslabel\hspace{0.6em}}
+  {}
+  {\titlerule*[0.6pc]{.}\contentspage}
+
+% ============================================================================
+% Running Headers & Footers
+% ============================================================================
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\textcolor{PostMuted}{\textsc{Posthutch+ User Manual}}}
+\fancyhead[R]{\footnotesize\textcolor{PostNavy}{\nouppercase{\leftmark}}}
+\fancyfoot[L]{\footnotesize\textcolor{PostMuted}{Version 1.0}}
+\fancyfoot[R]{\footnotesize\bfseries\textcolor{PostNavy}{\thepage}}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{PostBorder}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[L]{\footnotesize\textcolor{PostMuted}{Posthutch+ User Manual \textperiodcentered\ Version 1.0}}
+  \fancyfoot[R]{\footnotesize\bfseries\textcolor{PostNavy}{\thepage}}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+\captionsetup{
+  font={small,color=PostSlate},
+  labelfont={bf,color=PostNavy},
+  skip=6pt
+}
+
+% ============================================================================
+% Document Start
+% ============================================================================
+\begin{document}
+\pagenumbering{Alph}
+
+% ============================================================================
+% COVER PAGE
+% ============================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+  % Full-page deep navy upper canvas
+  \fill[PostNavyDark] (current page.north west) rectangle ($(current page.south east)+(0,7.2cm)$);
+
+  % Subtle geometric postal grid lines in upper hero
+  \begin{scope}[opacity=0.07, white, line width=0.5pt]
+    \foreach \x in {1,2,...,20} {
+      \draw ($(current page.north west)+(\x cm,0)$) -- ($(current page.north west)+(\x cm,-20.7cm)$);
+    }
+    \foreach \y in {1,2,...,20} {
+      \draw ($(current page.north west)+(0,-\y cm)$) -- ($(current page.north east)+(0,-\y cm)$);
+    }
+  \end{scope}
+
+  % Decorative diagonal subtle highlight
+  \fill[PostNavy, opacity=0.45]
+    (current page.north west) --
+    ($(current page.north east)+(0,-5.5cm)$) --
+    ($(current page.south east)+(0,7.2cm)$) --
+    ($(current page.south west)+(0,7.2cm)$) -- cycle;
+
+  % Red & Gold accent bands separating hero from footer
+  \fill[PostRed] ($(current page.south west)+(0,6.85cm)$) rectangle ($(current page.south east)+(0,7.2cm)$);
+  \fill[PostGold] ($(current page.south west)+(0,6.73cm)$) rectangle ($(current page.south east)+(0,6.85cm)$);
+
+  % Crisp warm paper footer area
+  \fill[PostPaper] (current page.south west) rectangle ($(current page.south east)+(0,6.73cm)$);
+
+  % Top edition badge
+  \node[
+    anchor=north west,
+    draw=PostGold,
+    line width=0.8pt,
+    rounded corners=3pt,
+    inner xsep=10pt,
+    inner ysep=4pt,
+    text=PostGold,
+    font=\footnotesize\bfseries
+  ] at ($(current page.north west)+(2.2cm,-1.8cm)$) {OFFICIAL DOCUMENTATION \quad\textperiodcentered\quad VERSION 1.0};
+
+  % Application Icon with subtle brass ring
+  \node[
+    circle,
+    fill=white,
+    opacity=0.06,
+    minimum size=6.2cm
+  ] at ($(current page.north)+(0,-7.0cm)$) {};
+
+  \node[anchor=center] at ($(current page.north)+(0,-7.0cm)$) {%
+    \includegraphics[width=5.1cm]{../icon/Posthutch.png}%
+  };
+
+  % Title & Subtitle
+  \node[
+    anchor=north,
+    text=white,
+    font=\fontsize{44}{48}\selectfont\bfseries
+  ] at ($(current page.north)+(0,-10.6cm)$) {Posthutch+};
+
+  \node[
+    anchor=north,
+    text=PostGold,
+    font=\fontsize{18}{22}\selectfont\bfseries
+  ] at ($(current page.north)+(0,-12.6cm)$) {USER MANUAL};
+
+  % Short rule
+  \draw[PostRed, line width=2pt]
+    ($(current page.north)+(-2.2cm,-13.7cm)$) -- ($(current page.north)+(2.2cm,-13.7cm)$);
+
+  % Tagline
+  \node[
+    anchor=north,
+    text=white!85,
+    text width=14cm,
+    align=center,
+    font=\large
+  ] at ($(current page.north)+(0,-14.3cm)$) {%
+    Offline-First, Memory-Safe Desktop Email Client\\
+    for macOS \& Windows%
+  };
+
+  % Feature pills on cover
+  \node[
+    anchor=north,
+    text=white!70,
+    font=\footnotesize
+  ] at ($(current page.north)+(0,-16.5cm)$) {%
+    IMAP \textperiodcentered\ POP3 \textperiodcentered\ SMTP \quad\textbar\quad
+    Single-Key Navigation \quad\textbar\quad
+    Voice Notes \quad\textbar\quad
+    Classic \& Modern Themes%
+  };
+
+  % Footer Metadata Grid
+  \node[anchor=north west, text width=7.5cm, align=left]
+    at ($(current page.south west)+(2.2cm,5.5cm)$) {%
+      {\footnotesize\bfseries\textcolor{PostRed}{PLATFORMS}}\\[2pt]
+      {\normalsize\textcolor{PostNavyDark}{macOS 13+, Windows x64 Portable \& Linux AppImage}}\\[10pt]
+      {\footnotesize\bfseries\textcolor{PostRed}{ARCHITECTURE}}\\[2pt]
+      {\normalsize\textcolor{PostNavyDark}{Memory-Safe Rust Core \textperiodcentered\ SQLite FTS5 \textperiodcentered\ rustls}}
+    };
+
+  \node[anchor=north east, text width=8.2cm, align=right]
+    at ($(current page.south east)+(-2.2cm,5.5cm)$) {%
+      {\footnotesize\bfseries\textcolor{PostRed}{RELEASE}}\\[2pt]
+      {\normalsize\textcolor{PostNavyDark}{Version 1.0 \textperiodcentered\ December 2026}}\\[10pt]
+      {\footnotesize\bfseries\textcolor{PostRed}{AUTHOR \& LICENSE}}\\[2pt]
+      {\normalsize\textcolor{PostNavyDark}{Sanjeeva Wijeyesakere \textperiodcentered\ \textcopyright\ 2026}}\\
+      {\small\textcolor{PostSlate}{GNU Affero General Public License v3.0 or later}}
+    };
+
+  % Bottom colophon line
+  \draw[PostBorder, line width=0.6pt]
+    ($(current page.south west)+(2.2cm,1.65cm)$) -- ($(current page.south east)+(-2.2cm,1.65cm)$);
+  \node[anchor=south, text=PostMuted, font=\footnotesize]
+    at ($(current page.south)+(0,1.0cm)$) {%
+      Posthutch+ User Manual \quad\textperiodcentered\quad Built with care for fast, private desktop email%
+    };
+\end{tikzpicture}
+\end{titlepage}
+
+% ============================================================================
+% FRONT MATTER & TABLE OF CONTENTS
+% ============================================================================
+\frontmatter
+\pagestyle{plain}
+
+\chapter*{About This Manual}
+\addcontentsline{toc}{chapter}{About This Manual}
+
+Welcome to the \textbf{Posthutch+ User Manual}. This guide covers everything you need to install, configure and master Posthutch+ across macOS, Windows and Linux. Whether you prefer a Classic App workspace with a floating Mailboxes drawer, a crisp Modern Flat layout or a streamlined Ultra Modern dark interface, Posthutch+ adapts to your workflow while keeping your mail fast, local and private.
+
+\subsection*{Conventions Used in This Guide}
+\begin{itemize}
+  \item \textbf{Keyboard Shortcuts:} Single keys and combinations appear in key caps such as \keycap{d}, \keycap{Tab} or \keycap{Cmd+N}. On Windows, substitute \keycap{Ctrl} for \keycap{Cmd} unless noted otherwise.
+  \item \textbf{Menu Paths:} Menu selections appear in bold navy text, such as \menupath{View $\rightarrow$ Classic App} or \menupath{File $\rightarrow$ Settings\dots}
+  \item \textbf{Commands \& Queries:} Search operators, filenames and configuration snippets appear in monospace type, such as \code{from:alex is:unread} or \code{keymap.toml}.
+  \item \textbf{Naming:} \textbf{Posthutch+} is the display name shown in menus, windows and notifications. System paths, executables and configuration directories use the lowercase \code{posthutch} identifier.
+\end{itemize}
+
+\begin{tipbox}[Quick Start for Experienced Users]
+If you already have your IMAP, POP3 or SMTP server details ready, jump straight to Chapter~2 to add your first account, Chapter~6 for search operators and Chapter~7 for the complete keyboard shortcut reference.
+\end{tipbox}
+
+\clearpage
+\tableofcontents
+\clearpage
+
+% ============================================================================
+% MAIN MATTER
+% ============================================================================
+\mainmatter
+\pagestyle{fancy}
+
+% ============================================================================
+% CHAPTER 1: WELCOME TO POSTHUTCH+
+% ============================================================================
+\chapter{Welcome to Posthutch+}
+
+\textbf{Posthutch+} is an offline-first, memory-safe desktop email client designed for speed, clarity and keyboard-driven mail management. It combines a shared Rust mail engine with native desktop interfaces so that reading, searching and organizing hundreds of thousands of messages feels instantaneous even without an internet connection.
+
+\section{Design Philosophy}
+Most modern email clients treat your mailbox as a web page wrapped in a heavy browser runtime. Posthutch+ takes a different path:
+\begin{itemize}
+  \item \textbf{Offline-First Local Store:} Every synced header, message body and attachment is cached locally in a WAL-mode SQLite database with content-addressed blob storage and full-text indexing (FTS5). You can read, search, compose, archive and delete mail while offline; Posthutch+ persists your actions and replays them safely when connectivity returns.
+  \item \textbf{Memory-Safe Core:} All protocol parsing (IMAP, POP3, SMTP and MIME), HTML sanitization and database logic live in a Rust core with \code{\#![forbid(unsafe\_code)]} enforced across protocol and parser crates.
+  \item \textbf{Keyboard-First Speed:} A built-in single-key command engine lets you triage your inbox without lifting your hands from the keyboard, backed by an undo stack and strict confirmation rules for destructive actions.
+  \item \textbf{Crafted Desktop Aesthetics:} Switch effortlessly between three distinct themes---Classic App, Modern Flat and Ultra Modern---with full Light, Dark and System appearance support, customizable scroll bars and six curated toolbar icon sets.
+  \item \textbf{Voice Notes:} Record and embed playable audio messages directly in your emails.
+\end{itemize}
+
+\section{Supported Platforms \& Installation}
+
+\subsection{macOS}
+\begin{itemize}
+  \item \textbf{Requirements:} macOS 13.0 or later (arm64 or x86\_64).
+  \item \textbf{Installation:} Open \code{Posthutch-1.0.dmg} and drag \textbf{Posthutch.app} into your \code{/Applications} folder. Launch Posthutch+ from Applications, Spotlight or the Dock.
+  \item \textbf{Permissions:} On macOS, Posthutch+ requests optional access to \textbf{Contacts} (for recipient autocomplete when composing) and the \textbf{Microphone} (only if you record Voice Notes). Both permissions can be managed at any time in macOS \menupath{System Settings $\rightarrow$ Privacy \& Security}.
+\end{itemize}
+
+\subsection{Windows}
+\begin{itemize}
+  \item \textbf{Requirements:} Windows 10 or Windows 11 (64-bit x64) with Microsoft Edge WebView2 Runtime (pre-installed on Windows 11 and modern Windows 10).
+  \item \textbf{Installation:} Posthutch+ for Windows ships as a standalone portable executable:\\
+    \code{Posthutch-1.2.0-windows-x64-portable.exe}\\
+    Place it in any folder of your choice and double-click to launch---no installer or administrator privileges are required.
+  \item \textbf{Floating Vertical Menu Bar:} The Windows edition features a signature floating vertical menu bar alongside the main mail window, described in Section~\ref{sec:windows-vmenu}.
+\end{itemize}
+
+% ============================================================================
+% CHAPTER 2: GETTING STARTED & ACCOUNT SETUP
+% ============================================================================
+\chapter{Getting Started \& Account Setup}
+
+When you launch Posthutch+ for the first time, you can add one or more email accounts via \menupath{File $\rightarrow$ Settings\dots} (\keycap{Cmd+,} on macOS, \keycap{Ctrl+,} on Windows) in the \textbf{Accounts} tab. Posthutch+ supports multiple concurrent IMAP and POP3 accounts, each with its own SMTP configuration, signature, special folder mappings and arrival filters.
+
+\section{Adding an Email Account}
+\begin{enumerate}
+  \item Open \menupath{File $\rightarrow$ Settings\dots} and select the \textbf{Accounts} tab.
+  \item Click \textbf{+ Add Account} beneath the account list.
+  \item Choose your incoming protocol: \textbf{IMAP} (recommended for keeping mail synchronized across multiple devices) or \textbf{POP3} (ideal for downloading mail to a local archive with configurable server retention).
+  \item Enter your account details:
+    \begin{itemize}
+      \item \textbf{Account Name:} A short label shown in the sidebar and window title (for example, \emph{Home} or \emph{Work}).
+      \item \textbf{Display Name:} The human-readable name placed in the \code{From:} header of outgoing messages.
+      \item \textbf{Email Address:} Your full email address.
+    \end{itemize}
+  \item Configure your \textbf{Incoming Server} and \textbf{Outgoing (SMTP) Server} hostnames, ports, security mode and credentials.
+  \item Click \textbf{Save} and then \textbf{Sync} to test the connection and download your mailboxes.
+\end{enumerate}
+
+\section{Server Ports \& Transport Security}
+Posthutch+ enforces \textbf{TLS 1.2 or newer} on every connection and never permits silent STARTTLS downgrade attacks. Table~\ref{tab:ports} summarizes standard server ports and encryption modes.
+
+\begin{table}[htbp]
+\centering
+\caption{Standard Mail Server Ports and Security Modes}
+\label{tab:ports}
+\begin{tabularx}{\textwidth}{l l c X}
+\toprule
+\textbf{Protocol} & \textbf{Security Mode} & \textbf{Default Port} & \textbf{Notes} \\
+\midrule
+IMAP & SSL/TLS (Implicit) & \texttt{993} & Recommended default; TLS wraps the connection immediately. \\
+IMAP & STARTTLS & \texttt{143} & Upgrades to mandatory TLS before authentication. \\
+POP3 & SSL/TLS (Implicit) & \texttt{995} & Recommended default for POP3 accounts. \\
+POP3 & STARTTLS (STLS) & \texttt{110} & Upgrades to mandatory TLS; aborts if refused. \\
+SMTP & STARTTLS & \texttt{587} & Standard mail submission port with mandatory TLS upgrade. \\
+SMTP & SSL/TLS (Implicit) & \texttt{465} & Implicit TLS submission (RFC 8314). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{securitybox}[Keychain Credential Storage]
+Your passwords and OAuth2 tokens are never written to SQLite, preferences files or log output. Posthutch+ stores all secrets exclusively in the operating system keychain (macOS Keychain or Windows Credential Manager) and wipes them from memory when no longer needed.
+\end{securitybox}
+
+\section{POP3 Retention Policies}
+For POP3 accounts, Posthutch+ downloads messages into local folders (\textbf{INBOX}, \textbf{Archive}, \textbf{Drafts}, \textbf{Sent} and \textbf{Trash}) and tracks each message atomically by its server UIDL so nothing is ever downloaded twice across restarts. In the Accounts editor you can choose one of three retention modes:
+\begin{itemize}
+  \item \textbf{Leave on server:} Never deletes messages from the POP3 server.
+  \item \textbf{Delete after days:} Removes messages from the server after a chosen number of days (default: 14 days), and only after Posthutch+ has safely persisted the message locally.
+  \item \textbf{Delete immediately:} Removes messages from the server as soon as they are safely stored locally and the session closes cleanly with \code{QUIT}.
+\end{itemize}
+
+\section{Handling Self-Signed Certificates (Certificate Pinning)}
+If you connect to a private or corporate mail server whose TLS certificate is self-signed or does not match the system trust store, Posthutch+ refuses the connection by default and opens the \textbf{Certificate Verification} dialogue displaying the server's exact \textbf{SHA-256 certificate fingerprint}.
+
+\begin{itemize}
+  \item Verify the displayed SHA-256 fingerprint out-of-band with your server administrator.
+  \item If it matches, approve pinning for that specific account. Posthutch+ will trust only that exact certificate fingerprint for that account; there is no global ``ignore SSL errors'' toggle.
+  \item If the server's certificate later changes, Posthutch+ halts syncing and prompts you again.
+\end{itemize}
+
+\section{Mapping Special Folders}
+Different IMAP providers name special folders differently (for example, \emph{Junk} vs.\ \emph{Spam}, or \emph{Trash} vs.\ \emph{Deleted Items}). Posthutch+ detects standard IMAP special-use roles automatically, and you can override them per account under \menupath{Settings $\rightarrow$ Accounts $\rightarrow$ Special Folders}:
+\begin{itemize}
+  \item \textbf{Archive:} Destination for the Archive toolbar button and \keycap{a} key.
+  \item \textbf{Spam / Junk:} Used by \menupath{Mailbox $\rightarrow$ Empty Spam\dots} and \menupath{Message $\rightarrow$ Mark as Not Spam}.
+  \item \textbf{Trash:} Destination for Delete (\keycap{d}) in standard mode and used by \menupath{Mailbox $\rightarrow$ Empty Trash\dots}.
+\end{itemize}
+
+% ============================================================================
+% CHAPTER 3: THE WORKSPACE & VISUAL THEMES
+% ============================================================================
+\chapter{The Workspace \& Visual Themes}
+
+Posthutch+ gives you a fast, three-pane workspace---mailboxes, message list and reading pane---paired with a customizable toolbar and an informative status bar. You can switch themes, layouts and colors live without restarting the application.
+
+\section{Anatomy of the Main Window}
+\begin{itemize}
+  \item \textbf{Toolbar:} Houses quick actions (Get Mail, Compose, Reply, Reply All, Forward, Archive, Flag, Move, Delete, Mailboxes toggle) alongside the search scope selector and search field.
+  \item \textbf{Mailboxes Sidebar or Drawer:} Displays Smart Mailboxes, Favorites and your accounts with their folder trees and unread badges. At the bottom of the pane sit quick folder controls (\textbf{+}, \textbf{--} and the gear menu) for creating, deleting and managing folders.
+  \item \textbf{Virtualized Message List:} Smoothly scrolls through 100,000+ messages with configurable columns (Status, Attachment indicator, From, To, Subject and Date). Clicking column headers sorts the list.
+  \item \textbf{Reading Pane:} Displays the selected message's header card (Subject, From, To, Date, inline attachment chips and zoom badge) above the sanitized message body.
+  \item \textbf{Status Bar:} Shows current sync status on the left, message and selection counts (including total size) in the center and quick single-key hints on the right.
+\end{itemize}
+
+\section{Visual Themes}
+Switch themes at any time from the \menupath{View} menu or \menupath{Settings $\rightarrow$ Appearance}.
+
+\subsection{Classic App}
+\textbf{Classic App} pairs brushed chrome and dimpled classic splitters with a signature \textbf{floating Mailboxes drawer} that attaches to either the left or right edge of the main window. Toggle the drawer with the \textbf{Mailboxes} toolbar button or \menupath{View $\rightarrow$ Show Mailboxes Drawer}. Classic App also offers three dedicated color schemes: \emph{Modern Aluminium} (default), \emph{Cool Mist Slate} and \emph{Slate Grey}.
+
+\manualfigure{../docs/mockups/qt-live/qt-classic-light.png}{Classic App theme (Light mode) with the floating Mailboxes drawer on the right and horizontal reading pane below.}{0.95\textwidth}
+
+\subsection{Modern Flat}
+\textbf{Modern Flat} presents a clean, high-contrast integrated sidebar, crisp bordered toolbar buttons and subtle Blue Gel or Flat accents. In Modern Flat you can also choose between two toolbar layouts in Appearance settings: \textbf{Track Sidebar} (aligning toolbar sections with the sidebar divider) or \textbf{One Run} (a single continuous toolbar).
+
+\manualfigure{../docs/mockups/qt-live/qt-modern-flat-light.png}{Modern Flat theme (Light mode) with integrated sidebar, column reading pane and inline attachment chips.}{0.95\textwidth}
+
+\subsection{Ultra Modern}
+\textbf{Ultra Modern} streamlines the interface with compact icon-only controls, generous whitespace and a refined dark or light surface hierarchy that puts full focus on your correspondence.
+
+\manualfigure{../docs/mockups/qt-live/qt-ultra-modern-dark.png}{Ultra Modern theme in Dark mode showing compact toolbar chrome and high-contrast reading pane.}{0.95\textwidth}
+
+\section{Reading Pane Layouts}
+Posthutch+ remembers your preferred reading pane layout per theme and lets you toggle it instantly from the \menupath{View} menu:
+\begin{itemize}
+  \item \textbf{Columns (Message List Left, Message Right):} Default for Modern Flat and Ultra Modern; ideal for widescreen displays.
+  \item \textbf{Horizontal (Message List Above Message):} Default for Classic App; maximizes horizontal room for wide message-list columns and full-width message bodies.
+\end{itemize}
+
+\section{Customizing the Toolbar}
+Both the main window toolbar and the Compose window toolbar can be tailored to your workflow:
+\begin{enumerate}
+  \item Right-click (or Control-click) anywhere on the toolbar.
+  \item Choose \menupath{Edit Toolbar\dots} to open the Toolbar Customize dialogue, where you can add, remove or reorder buttons.
+  \item Choose \menupath{Reset Toolbar to Default} at any time to restore the standard button layout for the active theme.
+\end{enumerate}
+
+\section{Windows Portable Edition: Floating Vertical Menu Bar}
+\label{sec:windows-vmenu}
+On Windows, Posthutch+ replaces the traditional horizontal window menu bar with a \textbf{floating vertical menu bar}. This compact, draggable palette stays accessible beside your mail window and provides one-click cascading submenus for \textbf{Posthutch+}, \textbf{File}, \textbf{Edit}, \textbf{Mailbox}, \textbf{Message}, \textbf{View}, \textbf{Window} and \textbf{Help}, plus a live sync status and unread counter at the bottom. You can adjust the vertical menu's icon size and text size independently in Appearance settings.
+
+% ============================================================================
+% CHAPTER 4: READING, ORGANIZING & MANAGING MAIL
+% ============================================================================
+\chapter{Reading, Organizing \& Managing Mail}
+
+\section{Mailboxes, Smart Mailboxes \& Favorites}
+\begin{itemize}
+  \item \textbf{Smart Mailboxes:} Enable Smart Mailboxes in \menupath{Settings $\rightarrow$ Appearance} to view unified cross-account lists for \textbf{All Inboxes}, \textbf{Flagged} and \textbf{Unread}. Actions taken on messages inside a Smart Mailbox (such as archiving, flagging or deleting) are routed atomically to each message's respective account and can be undone together.
+  \item \textbf{Favorites:} Star frequently used folders to pin them to the \textbf{Favorites} section at the top of the sidebar for instant access.
+  \item \textbf{Custom Folder Colors:} Right-click a folder in the sidebar to assign a custom accent color, making project or client folders stand out at a glance.
+  \item \textbf{Creating \& Deleting Folders:} Click \textbf{+} at the bottom of the mailbox sidebar/drawer to create a new folder (for IMAP accounts, Posthutch+ creates and subscribes to the folder on the server; for POP3 accounts, it creates a local folder). Select a custom folder and click \textbf{--} to delete it; non-empty folders always require confirmation.
+\end{itemize}
+
+\section{Reading Messages}
+Selecting a message in the list displays it in the reading pane. Double-clicking a message opens it in a standalone \textbf{Message Window} so you can compare several messages side by side.
+
+\begin{itemize}
+  \item \textbf{Message Zoom:} Press \keycap{Cmd++} to zoom in, \keycap{Cmd+-} to zoom out and \keycap{Cmd+0} to reset to Actual Size (supported from 50\% to 300\%). The current zoom percentage appears as a subtle badge in the reading-pane header.
+  \item \textbf{Save Message As \& Print:} Export any message via \menupath{File $\rightarrow$ Save Message As\dots} (\keycap{Cmd+S}) or print it cleanly via \menupath{File $\rightarrow$ Print\dots} (\keycap{Cmd+P}).
+  \item \textbf{Headers \& Raw Source:} Inspect full RFC 5322 headers or the unmodified raw MIME source of a message in a dedicated inspection window for troubleshooting mail delivery or verifying authentication headers.
+\end{itemize}
+
+\section{Working with Attachments}
+Attachments appear as interactive chips right inside the message header card, displaying each file's type badge, filename and size.
+\begin{itemize}
+  \item \textbf{Saving:} Click an attachment chip to save it, or drag the chip directly onto your Desktop or into a Finder/Explorer folder.
+  \item \textbf{Risk Warnings:} Potentially executable or script attachments (such as \code{.command}, \code{.sh}, \code{.exe}, \code{.bat} or \code{.app} bundles) are highlighted with a red warning badge so you never open a hazardous file by mistake.
+  \item \textbf{Filename Sanitization:} Posthutch+ strips dangerous path separators, control characters and Unicode bidirectional override characters (used to spoof file extensions) before saving any attachment to disk.
+\end{itemize}
+
+\section{Remote Content \& Link Safety}
+\begin{securitybox}[Privacy-First Message Rendering]
+By default, Posthutch+ \textbf{blocks all remote images and external tracking pixels}. HTML mail is sanitized through a strict allow-list, JavaScript is completely disabled and the WebView runs with an ephemeral storage profile and strict Content Security Policy.
+\end{securitybox}
+
+\begin{itemize}
+  \item \textbf{Loading Remote Images:} When a message references external images, a banner offers a per-message \textbf{Load Remote Content} action. Choosing it loads remote images for that viewing only without lowering protection for other messages.
+  \item \textbf{Link Safety Confirmation:} Clicking a link in an email displays the real destination URL and flags suspicious look-alike (homograph or deceptive display-text) links before handing the URL to your default web browser.
+\end{itemize}
+
+\section{Syncing Mail \& the Sync Activity Dialogue}
+Posthutch+ keeps your accounts synchronized automatically in the background using IMAP \code{IDLE} and \code{QRESYNC} / \code{CONDSTORE} when supported by your server, falling back gracefully when they are not.
+\begin{itemize}
+  \item \textbf{Manual Sync:} Click \textbf{Get Mail} on the toolbar or press \keycap{Cmd+Shift+N} to sync immediately.
+  \item \textbf{Sync Activity Dialogue:} Open \menupath{Window $\rightarrow$ Sync Activity\dots} (or click the sync status indicator in the footer) to inspect per-account sync progress, elapsed time, estimated time remaining (ETA), pending offline actions and any failed operations. From this dialogue you can trigger \textbf{Sync All} or halt active transfers with \textbf{Stop All}.
+\end{itemize}
+
+\section{Undo \& Destructive Actions}
+Every mail-moving action---Delete, Archive, Move and Flag---is recorded on the Posthutch+ undo stack. Press \keycap{Cmd+Z} (\menupath{Edit $\rightarrow$ Undo}) to revert your most recent action.
+\begin{itemize}
+  \item \textbf{Trash vs.\ Permanent Deletion:} In standard mode, Delete (\keycap{d}) moves messages to Trash. Permanently deleting messages from Trash, emptying Trash (\menupath{Mailbox $\rightarrow$ Empty Trash\dots}), emptying Spam (\menupath{Mailbox $\rightarrow$ Empty Spam\dots}) or running Expunge in Mark-then-expunge mode always prompts for explicit confirmation.
+  \item \textbf{Mark as Not Spam:} Select a misclassified message in your Spam/Junk folder and choose \menupath{Message $\rightarrow$ Mark as Not Spam} to move it back to your Inbox.
+\end{itemize}
+
+% ============================================================================
+% CHAPTER 5: COMPOSING MAIL & VOICE NOTES
+% ============================================================================
+\chapter{Composing Mail \& Voice Notes}
+
+Click \textbf{Compose} on the toolbar, press \keycap{Cmd+N} or press \keycap{c} in the message list to open the Compose window. Use \keycap{r} (Reply), \keycap{Shift+R} (Reply All) or \keycap{f} (Forward) to respond to the currently selected message.
+
+\section{Addressing, Contacts \& Formatting}
+\begin{itemize}
+  \item \textbf{Account Selection:} If you have multiple accounts, pick the sending identity from the \textbf{From} dropdown. Posthutch+ automatically updates the active SMTP server and per-account signature.
+  \item \textbf{Recipient Autocomplete:} As you type in \textbf{To}, \textbf{Cc} or \textbf{Bcc}, Posthutch+ suggests matching addresses from your previously seen correspondents and (on macOS, if permitted) your system \textbf{Contacts}. Use \keycap{Tab} to move smoothly between header fields and the message body.
+  \item \textbf{Fonts \& Zoom:} Choose a default compose font in \menupath{Settings $\rightarrow$ Composing}, or open the Font Panel inside the Compose window to style selected text. Zoom the editor independently with \keycap{Cmd++}, \keycap{Cmd+-} and \keycap{Cmd+0}.
+  \item \textbf{Live Spell Checking:} Native spell checking highlights misspelled words as you type (toggleable in \menupath{Settings $\rightarrow$ Composing}).
+  \item \textbf{Signatures:} Configure a custom signature for each account in \menupath{Settings $\rightarrow$ Composing}, with an optional standard \code{-{}- } separator line. You can also toggle or swap signatures directly inside the Compose window.
+\end{itemize}
+
+\section{Attachments \& Inline Media}
+\begin{itemize}
+  \item \textbf{Attaching Files:} Click the \textbf{Attach} toolbar button or drag files directly into the Compose window. Attached files appear as removable chips with their filename and size.
+  \item \textbf{Pasting Images Inline:} Paste an image or screenshot from your clipboard directly into the message body to embed it inline as a \code{cid:} MIME part.
+  \item \textbf{Size Gating:} Posthutch+ monitors total attachment size and warns you before sending if attachments exceed safe SMTP limits.
+\end{itemize}
+
+\section{Recording \& Sending Voice Notes}
+Posthutch+ lets you record and embed audio notes directly inside any email.
+
+\begin{enumerate}
+  \item In the Compose window toolbar, click the \textbf{Voice Note} button to reveal the inline \textbf{Voice Recorder Bar}.
+  \item Select your preferred audio format from the format selector:
+    \begin{itemize}
+      \item \textbf{WAV (PCM):} Uncompressed, universally playable audio.
+      \item \textbf{MP4 Audio (\texttt{.m4a}):} Compact, high-efficiency AAC audio ideal for longer recordings.
+    \end{itemize}
+  \item Click \textbf{Record} and speak into your microphone. A live waveform strip and elapsed-time counter visualize your recording in real time.
+  \item Click \textbf{Stop} when finished, then click \textbf{Play} to review your take before attaching it.
+  \item Click \textbf{Insert} to embed a playable \textbf{Voice Tile} directly into the message body. The tile displays the waveform, duration, format and inline Play and Remove controls.
+\end{enumerate}
+
+\begin{tipbox}[Compatibility for Recipients]
+When you send an email containing a Voice Tile, Posthutch+ packages the audio cleanly as a standard MIME audio attachment alongside a visual inline card so recipients on any email client can listen to your Voice Note.
+\end{tipbox}
+
+\section{Drafts, Outbox \& Send-Undo Delay}
+\begin{itemize}
+  \item \textbf{Drafts:} Closing an unfinished Compose window lets you save it to your \textbf{Drafts} folder (synchronized to IMAP Drafts for IMAP accounts or saved locally for POP3 accounts). Drafts are never sent accidentally.
+  \item \textbf{Send-Undo Delay:} In \menupath{Settings $\rightarrow$ Composing}, configure a Send-Undo hold timer (default: 5 seconds; set to 0 seconds to send immediately). After you click \textbf{Send}, the message waits in the Outbox during the hold window so you can click \textbf{Undo / Cancel} before Posthutch+ even opens an SMTP connection.
+  \item \textbf{Reliable Outbox Delivery:} Once the hold expires, Posthutch+ transmits the message over TLS SMTP with automatic retry backoff on transient network failures and deduplicates the \textbf{Sent} copy by \code{Message-ID} so you never end up with duplicate Sent messages.
+\end{itemize}
+
+% ============================================================================
+% CHAPTER 6: SEARCH & ARRIVAL FILTERS
+% ============================================================================
+\chapter{Search \& Arrival Filters}
+
+\section{Instant Full-Text Search}
+Press \keycap{/} in the message list or \keycap{Cmd+F} anywhere in the main window to focus the search bar; press \keycap{Esc} to clear your search and return to the full mailbox.
+
+Use the \textbf{Scope} dropdown beside the search field to narrow or widen your search:
+\begin{itemize}
+  \item \textbf{This Mailbox:} Searches only the currently selected folder.
+  \item \textbf{Account:} Searches across all folders of the active account.
+  \item \textbf{All Mailboxes:} Searches every synced account simultaneously, displaying a \textbf{Mailbox} column in the results list.
+\end{itemize}
+
+\section{Search Query Operators}
+Posthutch+ parses structured operators alongside free-text prefix searches (powered by SQLite FTS5). Wrap multi-word values in double quotes, such as \code{subject:"q3 plan"}. Queries support up to 16 terms and 512 bytes. Table~\ref{tab:search-ops} lists every supported operator.
+
+\begin{table}[htbp]
+\centering
+\caption{Posthutch+ Search Query Operators}
+\label{tab:search-ops}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Operator} & \textbf{Example} & \textbf{Matches} \\
+\midrule
+\code{from:} & \code{from:priya} & Sender name or email address. \\
+\code{to:} / \code{cc:} & \code{to:sam@example.com} & Any recipient in To or Cc headers. \\
+\code{subject:} & \code{subject:"trip photos"} & Words or phrases in the message subject. \\
+\code{before:} & \code{before:2026-06-01} & Messages dated strictly before \code{YYYY-MM-DD} (UTC). \\
+\code{since:} & \code{since:2026-01-15} & Messages dated on or after \code{YYYY-MM-DD} (UTC). \\
+\code{after:} & \code{after:2026-01-15} & Messages dated strictly after \code{YYYY-MM-DD} (UTC). \\
+\code{is:read} & \code{is:read} & Read messages (alias: \code{is:seen}). \\
+\code{is:unread} & \code{is:unread} & Unread messages (alias: \code{is:unseen}). \\
+\code{is:flagged} & \code{is:flagged} & Flagged messages (alias: \code{is:starred}). \\
+\code{is:unflagged} & \code{is:unflagged} & Messages without a flag. \\
+\emph{Free text} & \code{lighthouse invoice} & Matches across subject, sender, recipients and body. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{codeblock}[title={Example Combined Search Query}]
+from:chen subject:"trip photos" since:2026-10-01 is:unread lighthouse
+\end{codeblock}
+
+\section{Local Arrival Filters}
+Arrival filters automatically organize incoming mail for each account as new messages arrive.
+
+\begin{enumerate}
+  \item Open \menupath{File $\rightarrow$ Settings\dots} and select the \textbf{Filters} tab.
+  \item Choose the target account from the \textbf{Account} dropdown.
+  \item Click \textbf{+ Add Rule} to create a new filter row.
+  \item Configure the rule:
+    \begin{itemize}
+      \item \textbf{Enabled:} Toggle individual rules on or off without deleting them.
+      \item \textbf{Match Field:} Choose \textbf{From}, \textbf{To} or \textbf{Subject}, then enter the text to match.
+      \item \textbf{Action:} Choose \textbf{Move} (and select a destination folder), \textbf{Flag} or \textbf{Mark as Read}.
+    \end{itemize}
+  \item Click \textbf{Save Filters} (or \textbf{Revert} to discard unsaved edits).
+\end{enumerate}
+
+\begin{notebox}[Filter Scope]
+Saved filters apply automatically to \textbf{newly arriving mail} during sync; they do not retroactively modify messages already sitting in your mailbox.
+\end{notebox}
+
+% ============================================================================
+% CHAPTER 7: KEYBOARD SHORTCUTS & SINGLE-KEY NAVIGATION
+% ============================================================================
+\chapter{Keyboard Shortcuts \& Single-Key Navigation}
+
+Posthutch+ offers two complementary layers of keyboard control: standard desktop menu shortcuts (with \keycap{Cmd} on macOS or \keycap{Ctrl} on Windows and Linux) and a complete single-key command set when the message list has focus.
+
+\section{Standard Menu Shortcuts}
+
+\begin{table}[htbp]
+\centering
+\caption{Standard Application Shortcuts (use \texttt{Ctrl} on Windows)}
+\label{tab:std-shortcuts}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Shortcut} & \textbf{Menu Command} & \textbf{Action} \\
+\midrule
+\keycap{Cmd+N} & File $\rightarrow$ New Message & Open a new Compose window. \\
+\keycap{Cmd+Shift+N} & File $\rightarrow$ Get Mail & Sync all enabled accounts immediately. \\
+\keycap{Cmd+S} & File $\rightarrow$ Save Message As & Export the selected message to a file. \\
+\keycap{Cmd+P} & File $\rightarrow$ Print & Print the selected message. \\
+\keycap{Cmd+,} & File $\rightarrow$ Settings & Open the Preferences dialogue. \\
+\keycap{Cmd+W} & File $\rightarrow$ Close Window & Close the active window. \\
+\keycap{Cmd+Z} & Edit $\rightarrow$ Undo & Undo the last message action. \\
+\keycap{Cmd+F} & Edit $\rightarrow$ Find & Focus the search bar. \\
+\keycap{Cmd++} / \keycap{Cmd+-} & View $\rightarrow$ Zoom In / Out & Adjust message body zoom (50\%–300\%). \\
+\keycap{Cmd+0} & View $\rightarrow$ Actual Size & Reset message body zoom to 100\%. \\
+\keycap{Cmd+Shift+L} & Message $\rightarrow$ Flag / Unflag & Toggle the flag on selected messages. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Single-Key Commands}
+When the message list has keyboard focus and no text field or sheet is active, single-key commands operate instantaneously (keys are case-insensitive). Press \keycap{?} at any time to display the live in-app cheat-sheet.
+
+\begin{longtable}{l l l p{7.4cm}}
+\caption{Default Single-Key Command Reference}
+\label{tab:pine-keys} \\
+\toprule
+\textbf{Key} & \textbf{Command} & \textbf{Category} & \textbf{Behavior} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Key} & \textbf{Command} & \textbf{Category} & \textbf{Behavior} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\keycap{d} & Delete & Destructive & Move selection to Trash (or mark deleted in Mark-then-expunge mode). Undoable with \keycap{Cmd+Z}. \\
+\keycap{u} & Undelete & Destructive & Clear deleted mark, or move selection from Trash back to Inbox. \\
+\keycap{a} & Archive & Destructive & Move selection to the account's Archive folder. \\
+\keycap{s} & Save to folder & Destructive & Move selection to a folder you pick. \\
+\keycap{x} & Expunge & Destructive & \emph{Mark-then-expunge mode only:} permanently remove messages marked deleted. Always confirms. \\
+\midrule
+\keycap{*} & Toggle flag & Flags & Flag selected messages, or unflag them if all are already flagged. \\
+\midrule
+\keycap{r} & Reply & Compose & Reply to the current message (prompts whether to reply to all). \\
+\keycap{f} & Forward & Compose & Forward the current message (prompts: inline or as attachment). \\
+\keycap{c} & Compose & Compose & Open a new Compose window. \\
+\midrule
+\keycap{n} / \keycap{Down} & Next & Navigation & Move to the next message. \\
+\keycap{p} / \keycap{Up} & Previous & Navigation & Move to the previous message. \\
+\keycap{Tab} & Next unread & Navigation & Jump to the next unread message. \\
+\keycap{Space} & Page down & Navigation & Scroll the reading pane down one page. \\
+\keycap{-} & Page up & Navigation & Scroll the reading pane up one page. \\
+\keycap{g} & Go to folder & Navigation & Open a folder picker to jump directly to any mailbox. \\
+\midrule
+\keycap{;} & Select & Selection & Select messages by sender, subject, date or flag state. \\
+\keycap{:} & Select all & Selection & Select every message in the current folder. \\
+\midrule
+\keycap{/} & Search & View & Focus the search field. \\
+\keycap{\$} & Sort & View & Cycle through sort orders. \\
+\keycap{z} & Zoom & View & Toggle zoom view showing only unread or flagged messages. \\
+\keycap{?} & Help & View & Show the interactive keyboard cheat-sheet. \\
+\end{longtable}
+
+\section{Mark-Then-Expunge Mode}
+In \menupath{Settings $\rightarrow$ Keys}, you can toggle \textbf{Mark-then-expunge mode}:
+\begin{itemize}
+  \item \textbf{Off (Default):} Pressing \keycap{d} moves messages directly to Trash, and \keycap{x} has no special effect.
+  \item \textbf{On:} Pressing \keycap{d} only marks messages as deleted without moving them, \keycap{u} clears the mark and \keycap{x} permanently expunges all marked messages in the folder after an explicit confirmation dialogue.
+\end{itemize}
+
+\section{Customizing \texttt{keymap.toml}}
+Power users can remap any single-key command by placing a \code{keymap.toml} file in the Posthutch+ configuration directory. Commands omitted from the file retain their defaults.
+
+\begin{codeblock}[title={Sample \texttt{keymap.toml}}]
+[keys]\\
+\# Bind up to four space-separated keys per command\\
+archive = "e a"\\
+next = "j down"\\
+previous = "k up"\\
+\# Use an empty string to unbind a command\\
+expunge = ""
+\end{codeblock}
+
+\begin{securitybox}[Strict Keymap Validation]
+To prevent accidental mail loss, Posthutch+ validates \code{keymap.toml} strictly on load:
+\begin{itemize}
+  \item Destructive commands (\code{delete}, \code{undelete}, \code{archive}, \code{save} and \code{expunge}) may \textbf{only} be bound to printable character keys---never to \code{Tab}, \code{Space}, \code{Up} or \code{Down}.
+  \item Duplicate keys, unknown command identifiers, repeated command lines or files exceeding 16 KB cause the entire file to be rejected safely while keeping your previous keymap active.
+\end{itemize}
+\end{securitybox}
+
+% ============================================================================
+% CHAPTER 8: PREFERENCES & CUSTOMIZATION
+% ============================================================================
+\chapter{Preferences \& Customization}
+
+Open \menupath{File $\rightarrow$ Settings\dots} (\keycap{Cmd+,}) to configure Posthutch+ across six organized tabs. Changes in Appearance apply immediately so you can preview them live.
+
+\manualfigure{../docs/mockups/qt-live/qt-settings-appearance-light.png}{The Appearance tab in Settings showing live previews for themes, Classic color schemes and toolbar icon sets.}{0.82\textwidth}
+
+\section{Settings Tabs Overview}
+\begin{description}[style=nextline, leftmargin=1.2em, font=\bfseries\color{PostNavy}]
+  \item[1. Accounts] Add, edit or remove IMAP and POP3 accounts; configure incoming/outgoing hosts, ports, TLS modes, POP3 retention policies and per-account Special Folders (Archive, Spam/Junk and Trash).
+  \item[2. Appearance] Customize every visual aspect of Posthutch+:
+    \begin{itemize}
+      \item \textbf{Theme:} \emph{Modern Flat}, \emph{Classic App} or \emph{Ultra Modern}.
+      \item \textbf{Classic Color Scheme:} \emph{Modern Aluminium}, \emph{Cool Mist Slate} or \emph{Studio Graphite}.
+      \item \textbf{Drawer Side:} Place the Classic Mailboxes drawer on the \emph{Left} or \emph{Right}.
+      \item \textbf{Mode:} \emph{Light}, \emph{Dark} or \emph{System}.
+      \item \textbf{Toolbar Icons:} Choose among six curated icon sets---\emph{Classic}, \emph{Muted Editorial}, \emph{Soft Duotone}, \emph{Architectural Line}, \emph{Postal Heritage} and \emph{Muted Stationery}.
+      \item \textbf{Folder Icons:} Choose \emph{Flat}, \emph{Classic} or \emph{Heritage}.
+      \item \textbf{Scroll Bars:} Select \emph{Blue Gel}, \emph{Neutral Grey} or \emph{Flat} style, \emph{Together} or \emph{Split} arrow placement and four scroll weights (\emph{Lightest}, \emph{Light}, \emph{Medium} and \emph{Solid}).
+      \item \textbf{Typography \& Badges:} Configure base text size (\emph{Small}, \emph{Medium}, \emph{Large} or \emph{Extra Large}), reading-pane header label size and weight, sidebar text/icon sizes, unread count style (\emph{Pills} or \emph{Plain}), Smart Mailboxes visibility and Favorites visibility.
+    \end{itemize}
+  \item[3. Composing] Set per-account signatures (with optional \code{-{}- } separator), configure the Send-Undo delay slider, toggle live spell checking and pick your Default Compose Font and zoom level.
+  \item[4. Filters] Create, enable, disable and save per-account arrival rules (see Chapter~6).
+  \item[5. Notifications] Enable or disable new-mail notifications, choose whether notification banners show sender/subject previews and toggle the Dock unread count badge.
+  \item[6. Keys] Toggle \textbf{Mark-then-expunge mode} and review active key bindings.
+\end{description}
+
+% ============================================================================
+% CHAPTER 9: SECURITY, PRIVACY & TROUBLESHOOTING
+% ============================================================================
+\chapter{Security, Privacy \& Troubleshooting}
+
+\section{Security Architecture Summary}
+Posthutch+ is engineered from the ground up with defense in depth:
+\begin{itemize}
+  \item \textbf{Memory-Safe Protocols:} The IMAP, POP3, SMTP, MIME and store crates forbid \code{unsafe} Rust code and deny panic-prone indexing or unwrapping on untrusted network bytes. All parsers enforce strict bounds on line lengths, literal sizes, MIME nesting depth (20 levels), header counts and decompressed payload sizes.
+  \item \textbf{Modern TLS Only:} Connections use \code{rustls} with your operating system's certificate verifier (no OpenSSL), require TLS 1.2 or higher and abort on STARTTLS refusal or injection attempts.
+  \item \textbf{Sanitized HTML Rendering:} Every HTML body passes through a strict allow-list sanitizer before reaching the WebView, which runs with JavaScript disabled, no \code{file://} access, an ephemeral store and a strict Content Security Policy.
+  \item \textbf{Hardened Local Database:} Local mail is stored in SQLite with \code{WAL} journaling, foreign-key enforcement, \code{trusted\_schema=OFF} and \code{secure\_delete=ON}, alongside content-addressed body blobs with restrictive file permissions (\code{0600}/\code{0700}).
+\end{itemize}
+
+\section{Troubleshooting Common Issues}
+
+\subsection{Account Fails to Connect or Sync}
+\begin{enumerate}
+  \item Open \menupath{Window $\rightarrow$ Sync Activity\dots} to read the exact per-account status message.
+  \item Verify your host, port and security mode against Table~\ref{tab:ports}. Note that \textbf{SSL/TLS (Implicit)} uses port 993 (IMAP), 995 (POP3) or 465 (SMTP), whereas \textbf{STARTTLS} uses port 143, 110 or 587.
+  \item If your provider requires an application-specific password (for example, when two-factor authentication is enabled), generate one in your provider's account portal and update the password in \menupath{Settings $\rightarrow$ Accounts}.
+\end{enumerate}
+
+\subsection{Untrusted or Changed Certificate Prompt}
+If a certificate warning appears on a server you previously pinned, confirm with your mail administrator whether the server recently renewed its TLS certificate. Compare the SHA-256 fingerprint shown in the dialogue with the server's new certificate before approving the updated pin.
+
+\subsection{Single-Key Shortcuts Are Not Responding}
+By design, single-key shortcuts are active \textbf{only} when the message list has focus. Click once inside the message list (or press \keycap{Esc} if your cursor is inside the search bar) to return focus to the list. If you edited \code{keymap.toml}, verify that there are no syntax errors, duplicate keys or destructive bindings on \code{Tab}, \code{Space} or arrow keys.
+
+\subsection{Remote Images Do Not Appear}
+Remote images are blocked by default to protect your privacy from tracking pixels. Click \textbf{Load Remote Content} in the message header banner whenever you trust a specific sender and wish to view external images in that message.
+
+\subsection{Resetting Toolbar or Layout Settings}
+Right-click any toolbar and select \menupath{Reset Toolbar to Default} to restore default buttons. To switch back to the default reading pane layout for your theme, use \menupath{View $\rightarrow$ Columns} or \menupath{View $\rightarrow$ Horizontal}.
+
+\vfill
+\begin{center}
+\textcolor{PostBorder}{\rule{0.6\textwidth}{0.6pt}}\\[6pt]
+{\small\textcolor{PostMuted}{Posthutch+ User Manual \textperiodcentered\ Version 1.0 \textperiodcentered\ \textcopyright\ 2026 Sanjeeva Wijeyesakere}}\\
+{\footnotesize\textcolor{PostMuted}{Released under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later).}}
+\end{center}
+
+\end{document}

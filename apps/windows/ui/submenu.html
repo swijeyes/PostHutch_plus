@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Submenu</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  :root {
+    --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    --ph-red: #c2241b;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    background: transparent;
+  }
+  .submenu {
+    width: 100%;
+    height: 100%;
+    padding: 4px 0;
+    background: #e9ecf1;
+    border: 1px solid #687283;
+    color: #1e242d;
+  }
+  body.theme-modern .submenu {
+    background: #f6f7f9;
+    border: 1px solid #b4bdcb;
+    border-radius: 7px;
+  }
+  body.theme-ultra .submenu,
+  body.dark .submenu {
+    background: #1b202b;
+    border: 1px solid #3c475c;
+    color: #e2e8f0;
+  }
+  body.theme-ultra .submenu { border-radius: 9px; }
+
+  .item {
+    width: 100%;
+    height: 26px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font: 11.5px var(--font-ui);
+    color: inherit;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .item:hover {
+    background: var(--ph-red);
+    color: #ffffff;
+  }
+  .sc {
+    font-size: 10.5px;
+    opacity: 0.65;
+    margin-left: 16px;
+  }
+  .item:hover .sc { opacity: 0.92; }
+  .sep {
+    height: 1px;
+    margin: 3px 8px;
+    background: #c5ccd8;
+  }
+  body.dark .sep,
+  body.theme-ultra .sep { background: #30394b; }
+</style>
+</head>
+<body class="theme-classic">
+  <div class="submenu" id="list"></div>
+  <script>
+    function post(msg) {
+      if (window.ipc) window.ipc.postMessage(JSON.stringify(msg));
+    }
+    window.__phSetItems = (items) => {
+      const el = document.getElementById('list');
+      el.innerHTML = '';
+      for (const it of items) {
+        if (it.sep) {
+          const s = document.createElement('div');
+          s.className = 'sep';
+          el.appendChild(s);
+        } else {
+          const b = document.createElement('button');
+          b.className = 'item';
+          const lbl = document.createElement('span');
+          lbl.textContent = it.label;
+          const sc = document.createElement('span');
+          sc.className = 'sc';
+          sc.textContent = it.shortcut || '';
+          b.appendChild(lbl);
+          b.appendChild(sc);
+          b.addEventListener('click', () => {
+            post({ type: 'menu_action', action: it.action });
+          });
+          el.appendChild(b);
+        }
+      }
+    };
+    window.__phApplyTheme = (theme, dark) => {
+      document.body.className = 'theme-' + theme + (dark ? ' dark' : '');
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') post({ type: 'close_submenu' });
+      else if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'q' || e.key === 'Q')) {
+        e.preventDefault();
+        post({ type: 'menu_action', action: 'quit' });
+      }
+    });
+  </script>
+</body>
+</html>

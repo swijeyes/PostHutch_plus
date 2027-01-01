@@ -1,0 +1,28 @@
+[package]
+name = "posthutch-win"
+version = "1.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "Posthutch+ portable Windows desktop client with floating vertical menu bar."
+publish = false
+
+[[bin]]
+name = "Posthutch"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22.1"
+png = "0.17"
+posthutch-capi = { path = "../../crates/posthutch-capi" }
+rfd = "0.15"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tao = "0.33"
+wry = "0.51"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

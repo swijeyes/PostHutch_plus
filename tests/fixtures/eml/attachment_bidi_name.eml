@@ -1,0 +1,21 @@
+From: billing@example.com
+To: bob@example.com
+Subject: Invoice attached
+Date: Sun, 07 Jan 2024 11:00:00 +0000
+Message-ID: <att-7@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="m1"
+
+--m1
+Content-Type: text/plain; charset=utf-8
+
+Please find your invoice attached.
+
+--m1
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="invoice‮cod.exe"
+
+SGVsbG8sIHRoaXMgaXMgbm90IHJlYWxseSBhbiBleGVjdXRhYmxlLg==
+
+--m1--

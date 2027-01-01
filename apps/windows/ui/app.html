@@ -1,0 +1,2588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Posthutch+</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --font-ui: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    --ph-red: #c2241b;
+    --ph-red-hi: #d43228;
+    --accent: #1b74e8;
+    --rim-bg: #d0d6e0;
+    --outer-line: #687283;
+    --inner-line: #9ea7b7;
+    --chrome-bg: #e8ebf0;
+    --title-bg: linear-gradient(180deg, #eff1f5 0%, #dce0e7 100%);
+    --sidebar-bg: #eceff4;
+    --panel-bg: #ffffff;
+    --hdr-bg: #f2f4f7;
+    --border: #c2c8d4;
+    --row-border: #edf0f5;
+    --text: #1e242d;
+    --muted: #5a6475;
+    --btn-bg: linear-gradient(180deg, #f8f9fb, #dfe3ea);
+    --btn-border: #a6aebc;
+    --radius: 0px;
+    --win-radius: 0px;
+    --sb-thumb: #6a8ec2;
+    --sb-track: #e6e9ef;
+  }
+
+  /* Classic color schemes */
+  body.theme-classic.scheme-cool_slate {
+    --rim-bg: #c6d0de;
+    --chrome-bg: #dde5f0;
+    --title-bg: linear-gradient(180deg, #e8eef6 0%, #cfd9e7 100%);
+    --sidebar-bg: #e4ebf4;
+    --hdr-bg: #ecf1f8;
+  }
+  body.theme-classic.scheme-slate_grey {
+    --rim-bg: #c2c6cd;
+    --chrome-bg: #d8dce2;
+    --title-bg: linear-gradient(180deg, #e4e7ec 0%, #cbd0d8 100%);
+    --sidebar-bg: #dfe3e9;
+    --hdr-bg: #e7eaef;
+  }
+
+  /* Modern Flat */
+  body.theme-modern {
+    --rim-bg: #d6dce5;
+    --outer-line: #8e98a8;
+    --inner-line: #bcc4d2;
+    --chrome-bg: #f5f7fa;
+    --title-bg: #f2f4f8;
+    --sidebar-bg: #edf0f5;
+    --panel-bg: #ffffff;
+    --hdr-bg: #f7f9fc;
+    --border: #dfe4ec;
+    --row-border: #f0f2f6;
+    --btn-bg: #ffffff;
+    --btn-border: #cfd6e2;
+    --radius: 5px;
+    --win-radius: 8px;
+  }
+
+  /* Ultra Modern */
+  body.theme-ultra {
+    --rim-bg: #e1e7f2;
+    --outer-line: #95a5bf;
+    --inner-line: #bcc9de;
+    --chrome-bg: #f8fafd;
+    --title-bg: #f3f6fb;
+    --sidebar-bg: #eaf0fa;
+    --panel-bg: #ffffff;
+    --hdr-bg: #f7f9fd;
+    --border: #dce3f0;
+    --row-border: #eff3fa;
+    --btn-bg: #eef3fb;
+    --btn-border: #cfdcf2;
+    --radius: 8px;
+    --win-radius: 10px;
+  }
+
+  /* Dark mode */
+  body.dark {
+    --rim-bg: #252a34;
+    --outer-line: #111419;
+    --inner-line: #3d4555;
+    --chrome-bg: #1d222d;
+    --title-bg: #161b24;
+    --sidebar-bg: #181d27;
+    --panel-bg: #1f2532;
+    --hdr-bg: #191f2a;
+    --border: #2e3647;
+    --row-border: #252c3b;
+    --text: #e6ecf5;
+    --muted: #94a3b8;
+    --btn-bg: #262e3d;
+    --btn-border: #3a455c;
+    --sb-thumb: #4b6794;
+    --sb-track: #171b24;
+  }
+
+  /* macOS-style Blue Gel / Neutral Grey / Flat Scrollbars with Arrow Buttons */
+  ::-webkit-scrollbar { width: 15px; height: 15px; }
+  ::-webkit-scrollbar-track:vertical {
+    background: linear-gradient(to right, #dedede, #f7f7f7);
+    box-shadow: inset 1px 0 0 #b9b9b9;
+  }
+  ::-webkit-scrollbar-track:horizontal {
+    background: linear-gradient(to bottom, #dedede, #f7f7f7);
+    box-shadow: inset 0 1px 0 #b9b9b9;
+  }
+  body.dark ::-webkit-scrollbar-track:vertical {
+    background: linear-gradient(to right, #1a1a1c, #2a2a2d);
+    box-shadow: inset 1px 0 0 #0d0d0e;
+  }
+  body.dark ::-webkit-scrollbar-track:horizontal {
+    background: linear-gradient(to bottom, #1a1a1c, #2a2a2d);
+    box-shadow: inset 0 1px 0 #0d0d0e;
+  }
+  ::-webkit-scrollbar-corner { background: #f7f7f7; }
+  body.dark ::-webkit-scrollbar-corner { background: #2a2a2d; }
+  ::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-clip: padding-box;
+    min-height: 24px;
+    min-width: 24px;
+    box-shadow: inset 0 0 0 1px #5a7bab;
+    background-image: linear-gradient(to right, #6a8ec2 0%, #93b3dd 30%, #d3e2f4 45%, #b3cbea 55%, #87a8d6 80%, #6d90c3 100%);
+  }
+  body.dark ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #22385a;
+    background-image: linear-gradient(to right, #3d5a86 0%, #5a78a6 30%, #8aa6cb 45%, #6f8db8 55%, #4a6894 80%, #3d5a86 100%);
+  }
+  body.scroll-neutral_grey ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #5d646d;
+    background-image: linear-gradient(to right, #6f7782 0%, #a3a9b1 30%, #d6dade 45%, #b9bec5 55%, #8c939c 80%, #727a85 100%);
+  }
+  body.dark.scroll-neutral_grey ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #202326;
+    background-image: linear-gradient(to right, #45494f 0%, #6a6f76 30%, #8f959c 45%, #777c83 55%, #55595f 80%, #45494f 100%);
+  }
+  body.scroll-flat ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #78bbff;
+    background-image: linear-gradient(to right, #78bbff, #78bbff);
+  }
+  body.dark.scroll-flat ::-webkit-scrollbar-thumb {
+    box-shadow: inset 0 0 0 1px #7b7b7f;
+    background-image: linear-gradient(to right, #7b7b7f, #7b7b7f);
+  }
+  ::-webkit-scrollbar-button { display: none; width: 15px; height: 15px; box-shadow: inset 0 0 0 1px #5a7bab; }
+  body.arrows-together ::-webkit-scrollbar-button:end:decrement,
+  body.arrows-together ::-webkit-scrollbar-button:end:increment { display: block; }
+  body.arrows-split ::-webkit-scrollbar-button:start:decrement,
+  body.arrows-split ::-webkit-scrollbar-button:end:increment { display: block; }
+  ::-webkit-scrollbar-button:vertical:decrement {
+    background: conic-gradient(from 141deg at 50% 0, #2a4670 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #6a8ec2 0%, #93b3dd 30%, #d3e2f4 45%, #b3cbea 55%, #87a8d6 80%, #6d90c3 100%);
+  }
+  ::-webkit-scrollbar-button:vertical:increment {
+    background: conic-gradient(from -39deg at 50% 100%, #2a4670 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #6a8ec2 0%, #93b3dd 30%, #d3e2f4 45%, #b3cbea 55%, #87a8d6 80%, #6d90c3 100%);
+  }
+  body.dark ::-webkit-scrollbar-button { box-shadow: inset 0 0 0 1px #22385a; }
+  body.dark ::-webkit-scrollbar-button:vertical:decrement {
+    background: conic-gradient(from 141deg at 50% 0, #eaf1fb 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #3d5a86 0%, #5a78a6 30%, #8aa6cb 45%, #6f8db8 55%, #4a6894 80%, #3d5a86 100%);
+  }
+  body.dark ::-webkit-scrollbar-button:vertical:increment {
+    background: conic-gradient(from -39deg at 50% 100%, #eaf1fb 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #3d5a86 0%, #5a78a6 30%, #8aa6cb 45%, #6f8db8 55%, #4a6894 80%, #3d5a86 100%);
+  }
+  body.scroll-neutral_grey ::-webkit-scrollbar-button { box-shadow: inset 0 0 0 1px #5d646d; }
+  body.scroll-neutral_grey ::-webkit-scrollbar-button:vertical:decrement {
+    background: conic-gradient(from 141deg at 50% 0, #2b3036 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #6f7782 0%, #a3a9b1 30%, #d6dade 45%, #b9bec5 55%, #8c939c 80%, #727a85 100%);
+  }
+  body.scroll-neutral_grey ::-webkit-scrollbar-button:vertical:increment {
+    background: conic-gradient(from -39deg at 50% 100%, #2b3036 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #6f7782 0%, #a3a9b1 30%, #d6dade 45%, #b9bec5 55%, #8c939c 80%, #727a85 100%);
+  }
+  body.scroll-flat ::-webkit-scrollbar-button { box-shadow: inset 0 0 0 1px #78bbff; }
+  body.scroll-flat ::-webkit-scrollbar-button:vertical:decrement {
+    background: conic-gradient(from 141deg at 50% 0, #0a84ff 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #b6daff, #b6daff);
+  }
+  body.scroll-flat ::-webkit-scrollbar-button:vertical:increment {
+    background: conic-gradient(from -39deg at 50% 100%, #0a84ff 0 78deg, transparent 0) center/8px 5px no-repeat,
+                linear-gradient(to right, #b6daff, #b6daff);
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-ui);
+    color: var(--text);
+    background: var(--rim-bg);
+    font-size: 12.5px;
+  }
+
+  /* Option A — Crisp 2 px Hairline Frame */
+  .frame-outer {
+    width: 100%;
+    height: 100%;
+    padding: 3px;
+    background: var(--rim-bg);
+    border: 1px solid var(--outer-line);
+    border-radius: var(--win-radius);
+    display: flex;
+  }
+  .frame-inner {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--inner-line);
+    background: var(--chrome-bg);
+    overflow: hidden;
+    border-radius: calc(var(--win-radius) / 2);
+  }
+
+  /* Custom Windows Titlebar */
+  .titlebar {
+    height: 30px;
+    flex-shrink: 0;
+    background: var(--title-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 9px;
+    user-select: none;
+  }
+  .tb-left {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .tb-left img { width: 16px; height: 16px; border-radius: 3px; }
+  .menu-reset-btn {
+    height: 20px;
+    padding: 0 8px;
+    font: 10.5px var(--font-ui);
+    font-weight: 600;
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+  .menu-reset-btn:hover { border-color: var(--ph-red); }
+  .menu-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ph-red); }
+  .win-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    margin-left: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .drag-spacer { flex: 1; height: 100%; }
+  .win-caps { display: flex; height: 100%; }
+  .cap-btn {
+    width: 40px;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .cap-btn:hover { background: rgba(128,128,128,0.18); }
+  .cap-btn.close:hover { background: #c42b1c; color: #fff; }
+
+  /* macOS-style Icon-Over-Label Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 10px;
+    background: var(--chrome-bg);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .tb-icons {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .tb-icon-btn {
+    min-width: calc(var(--tb-icon-px, 22px) + 32px);
+    height: calc(var(--tb-icon-px, 22px) + 24px);
+    padding: 4px 7px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--text);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    font: calc(var(--ui-text-px, 12px) - 1.5px) var(--font-ui);
+    font-weight: 500;
+  }
+  .tb-icon-btn:hover {
+    background: rgba(128,128,128,0.12);
+    border-color: var(--border);
+  }
+  .tb-icon-btn.active {
+    background: rgba(27,116,232,0.14);
+    border-color: var(--accent);
+  }
+  .tb-icon-btn svg { width: var(--tb-icon-px, 22px); height: var(--tb-icon-px, 22px); display: block; }
+  .tb-div {
+    width: 1px;
+    height: calc(var(--tb-icon-px, 22px) + 10px);
+    background: var(--border);
+    margin: 0 4px;
+  }
+  .tb-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .scope-select {
+    height: 26px;
+    padding: 0 8px;
+    font: 11.5px var(--font-ui);
+    background: var(--panel-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    color: var(--text);
+  }
+  .search-input {
+    width: 200px;
+    height: 26px;
+    padding: 0 9px;
+    font: 11.5px var(--font-ui);
+    background: var(--panel-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    color: var(--text);
+    outline: none;
+  }
+  body.theme-ultra .search-input,
+  body.theme-ultra .scope-select { border-radius: 99px; }
+
+  .btn {
+    height: 26px;
+    padding: 0 11px;
+    font: 11.5px var(--font-ui);
+    font-weight: 500;
+    background: var(--btn-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    color: var(--text);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn:hover { filter: brightness(0.96); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.danger { background: var(--ph-red); border-color: var(--ph-red); color: #fff; }
+
+  /* Main Workspace */
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    overflow: hidden;
+  }
+  .workspace.drawer-right { flex-direction: row-reverse; }
+
+  .sidebar {
+    width: 222px;
+    flex-shrink: 0;
+    background: var(--sidebar-bg);
+    border-right: 2px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .workspace.drawer-right .sidebar { border-right: 0; border-left: 2px solid var(--border); }
+  .sidebar.hidden { display: none; }
+  .sidebar-hdr {
+    padding: 7px 11px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+  .sidebar-list { flex: 1; overflow-y: scroll; padding: 6px 0; }
+  .acct-hdr {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 8px 12px 3px;
+    text-transform: uppercase;
+  }
+  .mb-item {
+    padding: 5px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-size: var(--sb-text-px, 12px);
+    gap: 6px;
+  }
+  .mb-left { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+  .mb-left svg { width: var(--sb-icon-px, 15px); height: var(--sb-icon-px, 15px); flex-shrink: 0; }
+  body:not(.theme-classic) .mb-item { margin: 1px 6px; border-radius: 5px; padding: 5px 8px; }
+  .mb-item:hover { background: rgba(128,128,128,0.12); }
+  .mb-item.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .mb-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 9px;
+    background: rgba(128,128,128,0.22);
+  }
+  body.unread-plain .mb-badge { background: transparent; padding: 0 2px; }
+  .mb-item.active .mb-badge { background: rgba(255,255,255,0.26); color: #fff; }
+  body.unread-plain .mb-item.active .mb-badge { background: transparent; }
+  .sidebar-footer {
+    padding: 6px 8px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 5px;
+  }
+
+  /* Interactive Splitters */
+  .v-splitter {
+    width: 5px;
+    flex-shrink: 0;
+    cursor: col-resize;
+    background: transparent;
+    position: relative;
+  }
+  .v-splitter:hover, .v-splitter.dragging { background: rgba(27,116,232,0.28); }
+  .sidebar.hidden + .v-splitter { display: none; }
+
+  /* Content Column (supports Horizontal and Columns layouts) */
+  .content-col { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .content-col.layout-columns { flex-direction: row; }
+  .msg-list-wrap {
+    height: 44%;
+    min-height: 120px;
+    background: var(--panel-bg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .content-col.layout-columns .msg-list-wrap {
+    height: auto !important;
+    width: 42%;
+    min-width: 240px;
+    min-height: 0;
+  }
+  .pane-splitter {
+    height: 5px;
+    flex-shrink: 0;
+    background: var(--border);
+    cursor: row-resize;
+  }
+  .content-col.layout-columns .pane-splitter {
+    width: 5px;
+    height: auto;
+    cursor: col-resize;
+  }
+  .pane-splitter:hover, .pane-splitter.dragging { background: var(--accent); }
+  .msg-table-hdr {
+    display: grid;
+    grid-template-columns: 24px 24px 190px 1fr 74px 104px;
+    padding: 5px 10px;
+    background: var(--hdr-bg);
+    border-bottom: 1px solid var(--border);
+    font-size: calc(var(--ui-text-px, 12px) - 1px);
+    font-weight: 600;
+    color: var(--muted);
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .msg-table-hdr span[data-sort] { cursor: pointer; }
+  .msg-table-hdr span[data-sort]:hover { color: var(--text); }
+  .msg-rows { flex: 1; overflow-y: scroll; }
+  .msg-row {
+    display: grid;
+    grid-template-columns: 24px 24px 190px 1fr 74px 104px;
+    padding: var(--list-row-py, 6px) 10px;
+    border-bottom: 1px solid var(--row-border);
+    font-size: var(--ui-text-px, 12px);
+    cursor: pointer;
+    align-items: center;
+  }
+  .msg-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }
+  .msg-row.unread { font-weight: 700; }
+  .msg-row:hover { background: rgba(128,128,128,0.08); }
+  .msg-row.selected { background: var(--accent); color: #fff; }
+  .empty-state { padding: 36px 24px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* Message Viewer */
+  .viewer { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--panel-bg); overflow: hidden; }
+  .viewer-hdr { padding: 10px 16px; background: var(--hdr-bg); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .viewer-subj { font-size: var(--hdr-subj-px, 15px); font-weight: 700; margin-bottom: 5px; }
+  .viewer-meta { font-size: var(--hdr-meta-px, 11.5px); color: var(--muted); line-height: 1.5; }
+  .viewer-meta strong { color: var(--text); font-weight: var(--hdr-weight, 600); }
+  .move-popover {
+    position: fixed;
+    z-index: 95;
+    min-width: 210px;
+    max-height: 280px;
+    overflow-y: auto;
+    background: var(--panel-bg);
+    border: 1px solid var(--outer-line);
+    border-radius: var(--radius);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.28);
+    padding: 4px 0;
+    display: none;
+  }
+  .move-popover.open { display: block; }
+  .move-pop-item {
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .move-pop-item:hover { background: var(--accent); color: #fff; }
+  .pref-sec-hdr {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+    margin-top: 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .filter-row {
+    display: grid;
+    grid-template-columns: 24px 92px 1fr 120px 140px 28px;
+    gap: 6px;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--row-border);
+  }
+  .attach-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .attach-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 10px 6px 8px;
+    background: var(--panel-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    min-height: 50px;
+  }
+  .attach-card:hover { border-color: var(--accent); }
+  .attach-icon {
+    width: 32px;
+    height: 38px;
+    border: 1px solid #9aa4b4;
+    background: #fff;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 3px;
+    flex-shrink: 0;
+  }
+  .attach-ribbon {
+    width: 100%;
+    text-align: center;
+    font-size: 8.5px;
+    font-weight: 700;
+    color: #fff;
+    padding: 2px 0;
+    background: #5b6b82;
+  }
+  .attach-ribbon.pdf { background: #c82318; }
+  .attach-ribbon.img { background: #0d7a9e; }
+  .attach-name { font-size: 12px; font-weight: 600; color: var(--text); }
+  .attach-size { font-size: 10.5px; color: var(--muted); }
+  .remote-bar {
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: var(--chrome-bg);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+  }
+  .body-frame { flex: 1; width: 100%; border: 0; background: var(--panel-bg); }
+
+  /* Status Bar */
+  .statusbar {
+    height: 24px;
+    flex-shrink: 0;
+    background: var(--chrome-bg);
+    border-top: 1px solid var(--border);
+    padding: 0 12px;
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Modal Overlay */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.48);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    position: relative;
+    width: 780px;
+    max-width: 94vw;
+    max-height: 90vh;
+    background: var(--chrome-bg);
+    border: 1px solid var(--outer-line);
+    border-radius: var(--win-radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 22px 54px rgba(0,0,0,0.48);
+  }
+  .resize-grip {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+    background: linear-gradient(135deg, transparent 50%, var(--inner-line) 50%, var(--inner-line) 62%, transparent 62%, transparent 74%, var(--inner-line) 74%, var(--inner-line) 86%, transparent 86%);
+    z-index: 5;
+  }
+  .modal-hdr {
+    padding: 9px 14px;
+    background: var(--title-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: grab;
+    user-select: none;
+  }
+  .modal-hdr:active { cursor: grabbing; }
+
+  /* macOS-style 6-Tab Preferences Top Bar */
+  .prefs-tabbar {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 14px 6px;
+    background: var(--hdr-bg);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .prefs-tab {
+    width: 84px;
+    padding: 6px 6px 5px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font: 11px var(--font-ui);
+    font-weight: 500;
+  }
+  .prefs-tab:hover { background: rgba(128,128,128,0.10); }
+  .prefs-tab.active {
+    background: rgba(27,116,232,0.12);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .prefs-tab svg { width: 22px; height: 22px; }
+
+  .modal-body {
+    padding: 16px 22px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+  }
+  .modal-ftr {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    background: var(--hdr-bg);
+    flex-shrink: 0;
+  }
+
+  /* macOS 2-column Preferences Form Grid */
+  .pref-grid {
+    display: grid;
+    grid-template-columns: 155px 1fr;
+    gap: 12px 16px;
+    align-items: start;
+  }
+  .pref-lbl {
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    padding-top: 3px;
+    color: var(--text);
+  }
+  .pref-val {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .radio-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .radio-row label, .check-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .caption { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .icon-opt-card {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-bg);
+    border-radius: 5px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .icon-opt-card.selected {
+    border: 1.5px solid var(--accent);
+    background: rgba(27,116,232,0.06);
+  }
+  .icon-opt-strip {
+    display: flex;
+    gap: 11px;
+    padding: 3px 6px;
+    background: var(--hdr-bg);
+    border-radius: 4px;
+    align-items: center;
+  }
+  .icon-opt-strip svg { width: 18px; height: 18px; }
+  .pref-group {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    background: var(--panel-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pref-group-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .acct-split {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 14px;
+    min-height: 360px;
+  }
+  .acct-list-pane {
+    border: 1px solid var(--border);
+    background: var(--panel-bg);
+    display: flex;
+    flex-direction: column;
+  }
+  .acct-list-items { flex: 1; overflow-y: auto; }
+  .acct-list-row {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--row-border);
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .acct-list-row.active { background: var(--accent); color: #fff; font-weight: 600; }
+
+  .field-row { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 10px; }
+  .field-row label { font-weight: 600; font-size: 11.5px; text-align: right; color: var(--muted); }
+  input[type="text"], input[type="password"], input[type="number"], select, textarea {
+    font: 12px var(--font-ui);
+    padding: 5px 8px;
+    background: var(--panel-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: var(--radius);
+    color: var(--text);
+    width: 100%;
+  }
+
+  /* macOS-style Compose Window */
+  .compose-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 12px;
+    background: var(--chrome-bg);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .compose-fields {
+    padding: 10px 14px;
+    background: var(--hdr-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .compose-fmt {
+    padding: 5px 12px;
+    background: var(--chrome-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fmt-btn {
+    min-width: 26px;
+    height: 24px;
+    padding: 0 7px;
+    border: 1px solid var(--btn-border);
+    background: var(--panel-bg);
+    color: var(--text);
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .compose-attach-strip {
+    padding: 6px 14px;
+    background: var(--hdr-bg);
+    border-bottom: 1px solid var(--border);
+    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .compose-attach-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    background: var(--panel-bg);
+    border: 1px solid var(--btn-border);
+    border-radius: 4px;
+    font-size: 11px;
+  }
+  .compose-editor {
+    flex: 1;
+    min-height: 250px;
+    padding: 12px 16px;
+    border: 0;
+    outline: none;
+    background: var(--panel-bg);
+    color: var(--text);
+    font: 13px/1.55 var(--font-ui);
+    resize: none;
+  }
+  .shortcut-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .shortcut-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--row-border); }
+  .shortcut-tbl td:first-child { font-family: ui-monospace, Consolas, monospace; font-weight: 700; width: 130px; color: var(--accent); }
+</style>
+</head>
+<body class="theme-classic">
+  <div class="frame-outer">
+    <div class="frame-inner">
+      <div class="titlebar" id="titlebar">
+        <div class="tb-left">
+          <img class="app-icon-img" src="/icon.png" alt="" />
+          <button class="menu-reset-btn" id="menuResetBtn" title="Reposition vertical menu to top-left of screen">
+            <span class="menu-dot"></span>Menu
+          </button>
+          <span class="win-title" id="winTitle">Posthutch+</span>
+        </div>
+        <div class="drag-spacer" id="dragSpacer"></div>
+        <div class="win-caps">
+          <button class="cap-btn" id="minBtn" title="Minimize">─</button>
+          <button class="cap-btn" id="maxBtn" title="Maximize">□</button>
+          <button class="cap-btn close" id="closeBtn" title="Close">✕</button>
+        </div>
+      </div>
+
+      <!-- macOS-matching Icon-over-Label Toolbar -->
+      <div class="toolbar">
+        <div class="tb-icons" id="mainToolbar"></div>
+        <div class="tb-right">
+          <select class="scope-select" id="searchScope">
+            <option value="mailbox">This Mailbox</option>
+            <option value="all">All Mailboxes</option>
+          </select>
+          <input class="search-input" id="searchBox" type="text" placeholder="Find in header" />
+        </div>
+      </div>
+
+      <div class="workspace" id="workspace">
+        <aside class="sidebar" id="sidebar">
+          <div class="sidebar-hdr">
+            <span>MAILBOXES</span>
+            <span id="acctCountLbl">0 accounts</span>
+          </div>
+          <div class="sidebar-list" id="mailboxList"></div>
+          <div class="sidebar-footer">
+            <button class="btn" id="btnAddAcct" style="flex:1;">+ Account</button>
+            <button class="btn" id="btnPrefs">⚙</button>
+          </div>
+        </aside>
+        <div class="v-splitter" id="sidebarSplitter" title="Drag to resize sidebar"></div>
+
+        <main class="content-col" id="contentCol">
+          <div class="msg-list-wrap" id="msgListWrap">
+            <div class="msg-table-hdr" id="msgTableHdr">
+              <span>⚑</span>
+              <span>📎</span>
+              <span data-sort="from">From</span>
+              <span data-sort="subject">Subject</span>
+              <span data-sort="size">Size</span>
+              <span data-sort="date">Date ▾</span>
+            </div>
+            <div class="msg-rows" id="msgRows">
+              <div class="empty-state">Add an account in Preferences (or click + Account) to start reading mail.</div>
+            </div>
+          </div>
+          <div class="pane-splitter" id="paneSplitter" title="Drag to resize message list and reading pane"></div>
+
+          <section class="viewer" id="viewer">
+            <div class="empty-state" id="viewerEmpty" style="margin:auto;">Select a message to read</div>
+            <div class="viewer-hdr" id="viewerHdr" style="display:none;">
+              <div class="viewer-subj" id="vSubj"></div>
+              <div class="viewer-meta" id="vMeta"></div>
+              <div class="attach-strip" id="vAttach"></div>
+              <div class="remote-bar" id="vRemote" style="display:none;">
+                <span id="vRemoteText">Remote images blocked</span>
+                <div style="display:flex;gap:6px;">
+                  <button class="btn" id="btnLoadImages">Load Images</button>
+                  <button class="btn" id="btnAlwaysAllow">Always Allow Sender</button>
+                </div>
+              </div>
+            </div>
+            <iframe class="body-frame" id="bodyFrame" sandbox="" style="display:none;"></iframe>
+          </section>
+        </main>
+      </div>
+
+      <div class="statusbar">
+        <span id="statusLeft">Ready</span>
+        <span id="statusCenter">0 messages</span>
+        <span>Del Delete · R Reply · N Compose · Ctrl+, Prefs · Ctrl+Q Quit</span>
+      </div>
+    </div>
+  </div>
+  <div class="move-popover" id="movePopover"></div>
+
+  <!-- macOS-matching Compose Window Modal -->
+  <div class="modal-backdrop" id="composeModal">
+    <div class="modal" style="width:760px;">
+      <div class="modal-hdr">
+        <span id="composeTitle">New Message</span>
+        <button class="btn" onclick="closeModal('composeModal')">✕</button>
+      </div>
+      <div class="compose-toolbar">
+        <div class="tb-icons" id="composeToolbar"></div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <label style="font-size:11px;color:var(--muted);">Signature:</label>
+          <select id="cSigMode" style="width:110px;height:24px;padding:0 6px;">
+            <option value="default">Default</option>
+            <option value="none">None</option>
+          </select>
+          <span id="cStats" style="font-size:11px;color:var(--muted);min-width:95px;text-align:right;">0.0 KB (0 chars)</span>
+        </div>
+      </div>
+      <div class="compose-fields">
+        <div class="field-row"><label>From:</label><select id="cFrom"></select></div>
+        <div class="field-row"><label>To:</label><input type="text" id="cTo" placeholder="recipient@example.com" /></div>
+        <div class="field-row"><label>Cc:</label><input type="text" id="cCc" /></div>
+        <div class="field-row"><label>Bcc:</label><input type="text" id="cBcc" /></div>
+        <div class="field-row"><label>Subject:</label><input type="text" id="cSubject" /></div>
+      </div>
+      <div class="compose-fmt">
+        <button class="fmt-btn" onclick="insertWrap('**','**')" title="Bold">B</button>
+        <button class="fmt-btn" onclick="insertWrap('_','_')" title="Italic"><i>I</i></button>
+        <button class="fmt-btn" onclick="insertPrefix('> ')" title="Quote">❝ Quote</button>
+        <button class="fmt-btn" onclick="insertPrefix('- ')" title="Bullet List">• List</button>
+        <span style="flex:1"></span>
+        <span style="font-size:11px;color:var(--muted);">Spellcheck active</span>
+      </div>
+      <div class="compose-attach-strip" id="cAttachStrip"></div>
+      <textarea class="compose-editor" id="cBody" spellcheck="true" placeholder="Write your message…"></textarea>
+      <div class="modal-ftr">
+        <button class="btn" onclick="closeModal('composeModal')">Cancel</button>
+        <button class="btn primary" id="btnSendMsg">Send Message</button>
+      </div>
+      <div class="resize-grip" title="Drag to resize"></div>
+    </div>
+  </div>
+
+  <!-- macOS-matching 6-Tab Preferences Modal -->
+  <div class="modal-backdrop" id="prefsModal">
+    <div class="modal" style="width:820px;height:640px;">
+      <div class="modal-hdr">
+        <span>Preferences</span>
+        <button class="btn" onclick="closeModal('prefsModal')">✕</button>
+      </div>
+      <div class="prefs-tabbar" id="prefsTabbar">
+        <button class="prefs-tab active" data-tab="accounts" onclick="showPrefsTab('accounts')">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.4"/><circle cx="12" cy="9" r="3.2" fill="#2563eb"/><path d="M6.8 18.2a5.8 5.8 0 0 1 10.4 0" fill="#2563eb"/></svg>
+          <span>Accounts</span>
+        </button>
+        <button class="prefs-tab" data-tab="appearance" onclick="showPrefsTab('appearance')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.4"/><circle cx="8.5" cy="9.5" r="2" fill="#ef4444"/><circle cx="15.5" cy="9.5" r="2" fill="#f59e0b"/><circle cx="8.5" cy="15" r="2" fill="#14b8a6"/><circle cx="15.5" cy="15" r="2" fill="#3b82f6"/></svg>
+          <span>Appearance</span>
+        </button>
+        <button class="prefs-tab" data-tab="composing" onclick="showPrefsTab('composing')">
+          <svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="13" height="17" rx="2" fill="#ffffff" stroke="#475569" stroke-width="1.4"/><path d="M7 8h7M7 12h6M7 16h4" stroke="#94a3b8" stroke-width="1.3"/><path d="M13 18l7-7" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/></svg>
+          <span>Composing</span>
+        </button>
+        <button class="prefs-tab" data-tab="filters" onclick="showPrefsTab('filters')">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16l-6.2 7.2V19l-3.6-1.5v-5.3z" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          <span>Filters</span>
+        </button>
+        <button class="prefs-tab" data-tab="notifications" onclick="showPrefsTab('notifications')">
+          <svg viewBox="0 0 24 24"><path d="M12 4c-3.5 0-5.5 2.8-5.5 6.5L5 16h14l-1.5-5.5C17.5 6.8 15.5 4 12 4z" fill="#fef3c7" stroke="#d97706" stroke-width="1.4"/><circle cx="12" cy="18.5" r="2" fill="#d97706"/></svg>
+          <span>Notifications</span>
+        </button>
+        <button class="prefs-tab" data-tab="keys" onclick="showPrefsTab('keys')">
+          <svg viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="2.5" fill="#e2e8f0" stroke="#475569" stroke-width="1.4"/><rect x="5" y="9" width="2.5" height="2" rx=".4" fill="#fff"/><rect x="9" y="9" width="2.5" height="2" rx=".4" fill="#fff"/><rect x="13" y="9" width="2.5" height="2" rx=".4" fill="#fff"/><rect x="17" y="9" width="2" height="2" rx=".4" fill="#fff"/><rect x="7" y="13" width="10" height="2.2" rx=".5" fill="#fff"/></svg>
+          <span>Keys</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 0: Accounts -->
+        <div id="tab-accounts" class="prefs-pane">
+          <div class="acct-split">
+            <div class="acct-list-pane">
+              <div class="acct-list-items" id="prefsAcctList"></div>
+              <div style="padding:6px;border-top:1px solid var(--border);display:flex;gap:5px;">
+                <button class="btn" id="btnNewAcctForm" style="flex:1;">+ New</button>
+                <button class="btn danger" id="btnRemoveAcct">−</button>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div class="field-row"><label>Kind</label><select id="pKind"><option value="imap">IMAP</option><option value="pop3">POP3</option></select></div>
+              <div class="field-row"><label>Account Name</label><input type="text" id="pAcctName" placeholder="Work or Personal" /></div>
+              <div class="field-row"><label>Display Name</label><input type="text" id="pName" placeholder="Your Name" /></div>
+              <div class="field-row"><label>Email</label><input type="text" id="pEmail" placeholder="you@example.com" /></div>
+              <div class="field-row"><label>Incoming Host</label><input type="text" id="pInHost" placeholder="imap.example.com" /></div>
+              <div class="field-row"><label>Incoming Port</label>
+                <div style="display:flex;gap:8px;">
+                  <input type="number" id="pInPort" value="993" style="width:96px;" />
+                  <select id="pInSec"><option value="implicit_tls">Implicit TLS</option><option value="starttls">STARTTLS</option></select>
+                </div>
+              </div>
+              <div class="field-row"><label>Sync Cadence</label>
+                <div style="display:flex;gap:10px;align-items:center;">
+                  <select id="pSyncInterval" style="max-width:170px;">
+                    <option value="0">Manual</option>
+                    <option value="60">Every 1 minute</option>
+                    <option value="120" selected>Every 2 minutes</option>
+                    <option value="300">Every 5 minutes</option>
+                    <option value="900">Every 15 minutes</option>
+                  </select>
+                  <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;white-space:nowrap;"><input type="checkbox" id="pImapPush" checked /> IMAP Push</label>
+                </div>
+              </div>
+              <div class="field-row"><label>SMTP Host</label><input type="text" id="pSmtpHost" placeholder="smtp.example.com" /></div>
+              <div class="field-row"><label>SMTP Port</label>
+                <div style="display:flex;gap:8px;">
+                  <input type="number" id="pSmtpPort" value="465" style="width:96px;" />
+                  <select id="pSmtpSec"><option value="implicit_tls">Implicit TLS</option><option value="starttls">STARTTLS</option></select>
+                </div>
+              </div>
+              <div class="field-row"><label>Username</label><input type="text" id="pUser" placeholder="you@example.com" /></div>
+              <div class="field-row"><label>Password</label><input type="password" id="pPass" placeholder="Stored in Windows Credential Manager" /></div>
+              <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                <button class="btn" id="btnSyncAcctNow">Sync Now</button>
+                <button class="btn primary" id="btnSaveAcct">Save Account</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 1: Appearance (exact macOS mirror with instant live preview) -->
+        <div id="tab-appearance" class="prefs-pane" style="display:none;">
+          <div class="pref-grid">
+            <div class="pref-lbl">Theme</div>
+            <div class="pref-val">
+              <div class="radio-row">
+                <label><input type="radio" name="pTheme" value="modern" /> Modern Flat</label>
+                <label><input type="radio" name="pTheme" value="classic" checked /> Classic App</label>
+                <label><input type="radio" name="pTheme" value="ultra" /> Ultra Modern</label>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Classic color scheme</div>
+            <div class="pref-val">
+              <select id="pClassicScheme" style="max-width:260px;">
+                <option value="aluminium">Modern Aluminium (Default)</option>
+                <option value="cool_slate">Cool Mist Slate</option>
+                <option value="slate_grey">Slate Grey</option>
+              </select>
+              <div class="caption">Applies when Classic App is selected.</div>
+            </div>
+
+            <div class="pref-lbl">Drawer side</div>
+            <div class="pref-val">
+              <div class="radio-row">
+                <label><input type="radio" name="pDrawerSide" value="left" checked /> Left</label>
+                <label><input type="radio" name="pDrawerSide" value="right" /> Right</label>
+              </div>
+              <div class="caption">The mailboxes drawer belongs to the Classic App theme.</div>
+            </div>
+
+            <div class="pref-lbl">Mode</div>
+            <div class="pref-val">
+              <select id="pMode" style="max-width:220px;">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </div>
+
+            <div class="pref-lbl">Toolbar icons</div>
+            <div class="pref-val" id="iconStyleCards"></div>
+
+            <div class="pref-lbl">Folder icons</div>
+            <div class="pref-val">
+              <div class="radio-row">
+                <label><input type="radio" name="pFolderStyle" value="flat" checked /> Flat</label>
+                <label><input type="radio" name="pFolderStyle" value="classic" /> Classic</label>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Scroll bars</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <select id="pScrollStyle" style="max-width:170px;">
+                  <option value="blue_gel">Blue Gel</option>
+                  <option value="neutral_grey">Neutral Grey</option>
+                  <option value="flat">Flat</option>
+                </select>
+                <select id="pScrollArrows" style="max-width:170px;">
+                  <option value="together">Arrows together</option>
+                  <option value="split">Arrows at each end</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Unread counts</div>
+            <div class="pref-val">
+              <div class="radio-row">
+                <label><input type="radio" name="pUnreadStyle" value="pills" checked /> Pills</label>
+                <label><input type="radio" name="pUnreadStyle" value="plain" /> Plain</label>
+                <span style="margin-left:12px;font-size:11.5px;">INBOX <span class="mb-badge" id="unreadPreviewBadge">3</span></span>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Text size</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <select id="pTextSize" style="max-width:160px;">
+                  <option value="small">Small</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="large">Large</option>
+                  <option value="xlarge">X-Large</option>
+                </select>
+                <span class="caption">Message list and toolbar labels</span>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Header labels</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <select id="pHdrSize" style="max-width:140px;">
+                  <option value="small">Small</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="large">Large</option>
+                </select>
+                <select id="pHdrWeight" style="max-width:140px;">
+                  <option value="regular">Regular</option>
+                  <option value="semibold" selected>Semibold</option>
+                  <option value="bold">Bold</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Toolbar icon size</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <input type="number" id="pTbIconSize" min="16" max="32" value="22" style="width:92px;" />
+                <span class="caption">px (16–32 px)</span>
+              </div>
+            </div>
+
+            <div class="pref-sec-hdr">Layout &amp; Sidebar</div>
+
+            <div class="pref-lbl">Message layout</div>
+            <div class="pref-val">
+              <select id="pMsgLayout" style="max-width:320px;">
+                <option value="horizontal">Horizontal (message list above message)</option>
+                <option value="columns">Columns (message list left, message right)</option>
+              </select>
+            </div>
+
+            <div class="pref-lbl">Sidebar</div>
+            <div class="pref-val">
+              <div class="check-row"><label><input type="checkbox" id="pShowSmart" checked /> Show Smart Mailboxes (Flagged)</label></div>
+            </div>
+
+            <div class="pref-lbl">Sidebar text size</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <input type="number" id="pSbTextSize" min="10" max="18" value="12" style="width:92px;" />
+                <span class="caption">pt (10–18 pt)</span>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Sidebar icon size</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <input type="number" id="pSbIconSize" min="12" max="24" value="15" style="width:92px;" />
+                <span class="caption">px (12–24 px)</span>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Classic drawer width</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <input type="number" id="pDrawerWidth" min="160" max="380" step="8" value="224" style="width:92px;" />
+                <span class="caption">px (160–380 px)</span>
+              </div>
+            </div>
+
+            <div class="pref-sec-hdr">Floating Vertical Menu Bar</div>
+
+            <div class="pref-lbl">Menu bar icon size</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <input type="number" id="pVmenuIconSize" min="12" max="28" value="17" style="width:92px;" />
+                <span class="caption">px (12–28 px)</span>
+              </div>
+            </div>
+
+            <div class="pref-lbl">Menu bar text size</div>
+            <div class="pref-val">
+              <div style="display:flex;gap:10px;align-items:center;">
+                <input type="number" id="pVmenuTextSize" min="10" max="16" value="12" style="width:92px;" />
+                <span class="caption">pt (10–16 pt — resizes floating menu automatically)</span>
+              </div>
+            </div>
+
+            <div class="pref-sec-hdr">Zoom</div>
+
+            <div class="pref-lbl">Messages</div>
+            <div class="pref-val">
+              <select id="pMsgZoom" style="max-width:140px;">
+                <option value="75">75%</option>
+                <option value="85">85%</option>
+                <option value="100" selected>100%</option>
+                <option value="110">110%</option>
+                <option value="120">120%</option>
+                <option value="130">130%</option>
+                <option value="150">150%</option>
+              </select>
+              <div class="caption">Reading pane zoom.</div>
+            </div>
+
+            <div class="pref-lbl">Compose</div>
+            <div class="pref-val">
+              <select id="pCmpZoom" style="max-width:140px;">
+                <option value="75">75%</option>
+                <option value="85">85%</option>
+                <option value="100" selected>100%</option>
+                <option value="110">110%</option>
+                <option value="120">120%</option>
+                <option value="130">130%</option>
+                <option value="150">150%</option>
+              </select>
+              <div class="caption">New messages, replies and forwards.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Composing -->
+        <div id="tab-composing" class="prefs-pane" style="display:none;flex-direction:column;gap:12px;">
+          <div class="pref-group">
+            <div class="pref-group-title">Signature</div>
+            <textarea id="pSig" style="min-height:95px;font-family:Consolas,monospace;" placeholder="Your Name"></textarea>
+            <div class="check-row">
+              <label><input type="checkbox" id="pPrependSep" /> Add "--" separator before signature</label>
+            </div>
+            <div class="caption">The signature is added to new messages, replies and forwards.</div>
+          </div>
+
+          <div class="pref-group">
+            <div class="pref-group-title">Sending &amp; Spelling</div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="font-size:12px;">Undo send delay:</span>
+              <input type="range" id="pUndoDelay" min="0" max="30" value="5" style="flex:1;" />
+              <span id="pUndoDelayLbl" style="font-size:12px;min-width:34px;">5 s</span>
+            </div>
+            <div class="check-row">
+              <label><input type="checkbox" id="pSpellCheck" checked /> Check spelling while typing</label>
+            </div>
+          </div>
+
+          <div class="pref-group">
+            <div class="pref-group-title">Attachments</div>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="pAttachDir" placeholder="%USERPROFILE%\Downloads" />
+              <button class="btn" id="btnChooseAttachDir">Choose Folder…</button>
+              <button class="btn" id="btnResetAttachDir">Reset</button>
+            </div>
+            <div class="caption">Default folder proposed when saving message attachments (defaults to Downloads).</div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Filters -->
+        <div id="tab-filters" class="prefs-pane" style="display:none;flex-direction:column;gap:12px;">
+          <div class="pref-group">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div class="pref-group-title">Incoming Mail Filters</div>
+              <select id="pFilterAcct" style="max-width:220px;"></select>
+            </div>
+            <div id="filterRows"></div>
+            <div style="display:flex;justify-content:space-between;margin-top:6px;">
+              <button class="btn" id="btnAddFilter">+ Add Rule</button>
+              <button class="btn primary" id="btnSaveFilters">Save Filters</button>
+            </div>
+            <div class="caption" id="filterStatus">Rules run on incoming mail for the selected account.</div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Notifications -->
+        <div id="tab-notifications" class="prefs-pane" style="display:none;">
+          <div class="pref-group">
+            <div class="pref-group-title">New Mail Alerts</div>
+            <div class="check-row"><label><input type="checkbox" id="pNotifyNew" checked /> Show unread count in the floating vertical menu bar</label></div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Keys -->
+        <div id="tab-keys" class="prefs-pane" style="display:none;flex-direction:column;gap:12px;">
+          <div class="pref-group">
+            <div class="pref-group-title">Deletion Behavior</div>
+            <div class="check-row"><label><input type="checkbox" id="pPinePurist" /> Mark-then-expunge mode (d marks deleted; x permanently removes)</label></div>
+          </div>
+          <div class="pref-group">
+            <div class="pref-group-title">Keyboard Shortcuts</div>
+            <table class="shortcut-tbl">
+              <tr><td>Ctrl+N</td><td>New Message</td></tr>
+              <tr><td>Ctrl+R / Ctrl+Shift+R</td><td>Reply / Reply All</td></tr>
+              <tr><td>Ctrl+Shift+F</td><td>Forward</td></tr>
+              <tr><td>F5</td><td>Get All New Mail</td></tr>
+              <tr><td>Del</td><td>Delete Message (syncs immediately)</td></tr>
+              <tr><td>Ctrl+,</td><td>Preferences</td></tr>
+              <tr><td>Ctrl+W</td><td>Hide Main Window (keeps menu bar open)</td></tr>
+              <tr><td>Ctrl+Q</td><td>Quit Posthutch+</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-ftr">
+        <button class="btn primary" id="btnSavePrefs">Done</button>
+      </div>
+      <div class="resize-grip" title="Drag to resize"></div>
+    </div>
+  </div>
+
+  <!-- About Modal -->
+  <div class="modal-backdrop" id="aboutModal">
+    <div class="modal" style="width:420px;">
+      <div class="modal-hdr">
+        <span>About Posthutch+</span>
+        <button class="btn" onclick="closeModal('aboutModal')">✕</button>
+      </div>
+      <div class="modal-body" style="align-items:center;text-align:center;padding:24px;">
+        <img class="app-icon-img" src="/icon.png" style="width:76px;height:76px;border-radius:14px;" />
+        <div style="font-size:19px;font-weight:700;">Posthutch+</div>
+        <div style="color:var(--muted);">Version 1.0 (Windows Portable x64)</div>
+        <div style="font-size:11.5px;color:var(--muted);line-height:1.5;">
+          Local email client with a classic interface and modern features<br>
+          Per-user settings &amp; mail stored in <code>%APPDATA%\Posthutch</code><br>
+          Copyright &copy; 2026 Sanjeeva Wijeyesakere<br>
+          Licensed under AGPL-3.0-or-later.
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button class="btn primary" onclick="closeModal('aboutModal')">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const IS_NATIVE = !!window.ipc;
+    // Allow local browser preview/testing when opened outside WebView2
+    if (!IS_NATIVE) {
+      document.querySelectorAll('.app-icon-img').forEach(img => { img.src = '../../../icon/Posthutch.png'; });
+    }
+
+    // Crisp vector SVG icons matching macOS IconSet.cpp across all 4 styles
+    function svgIcon(id, style) {
+      const st = style || appSettings.iconStyle || 'soft_duotone';
+      const dark = appSettings.mode === 'dark';
+      const palette = {
+        classic:       { stroke: '#2c4a70', fill: '#cfe0f7', accent: '#1d6fe8', red: '#c82318', amber: '#d97706', green: '#15803d' },
+        muted_editorial:{ stroke: dark ? '#b6c2d2' : '#4a5568', fill: dark ? '#2a3342' : '#e2e8f0', accent: '#64748b', red: '#b91c1c', amber: '#b45309', green: '#475569' },
+        soft_duotone:  { stroke: dark ? '#cbd5e1' : '#334155', fill: dark ? 'rgba(96,165,250,0.22)' : '#dbeafe', accent: '#2563eb', red: '#dc2626', amber: '#d97706', green: '#0d9488' },
+        architectural: { stroke: dark ? '#d8e0ec' : '#1e293b', fill: 'none', accent: dark ? '#93c5fd' : '#1e293b', red: '#dc2626', amber: '#d97706', green: dark ? '#93c5fd' : '#1e293b' }
+      }[st] || { stroke: '#334155', fill: '#dbeafe', accent: '#2563eb', red: '#dc2626', amber: '#d97706', green: '#0d9488' };
+      const sw = st === 'architectural' ? '1.35' : '1.55';
+      const paths = {
+        get_mail:  `<rect x="3" y="12" width="18" height="8" rx="1.8" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${sw}"/><path d="M12 3v10m0 0l-3.5-3.5M12 13l3.5-3.5" fill="none" stroke="${palette.green}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
+        archive:   `<rect x="3" y="5" width="18" height="4" rx="1" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${sw}"/><path d="M5 9v10a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${sw}"/><path d="M9.5 13h5" stroke="${palette.amber}" stroke-width="1.8" stroke-linecap="round"/>`,
+        compose:   `<rect x="3.5" y="5.5" width="15" height="13" rx="1.8" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${sw}"/><path d="M4.5 7l6.5 5 6.5-5" fill="none" stroke="${palette.stroke}" stroke-width="${sw}"/><path d="M14.5 18.5l5.5-5.5 1.5 1.5-5.5 5.5-2 .5z" fill="${palette.amber}" stroke="${palette.stroke}" stroke-width="1.1"/>`,
+        reply:     `<path d="M9 8L4 12.5 9 17v-3c5 0 8.5 1.5 11 5-.8-5.2-4-8.5-11-9.5V8z" fill="${palette.fill}" stroke="${palette.accent}" stroke-width="${sw}" stroke-linejoin="round"/>`,
+        reply_all: `<path d="M7.5 8L3 12.5 7.5 17M12 8l-4.5 4.5L12 17v-3c4.2 0 7.2 1.3 9.2 4.5-.7-4.8-3.5-7.8-9.2-8.7V8z" fill="${palette.fill}" stroke="${palette.accent}" stroke-width="${sw}" stroke-linejoin="round"/>`,
+        forward:   `<path d="M15 8l5 4.5-5 4.5v-3c-5 0-8.5 1.5-11 5 .8-5.2 4-8.5 11-9.5V8z" fill="${palette.fill}" stroke="${palette.green}" stroke-width="${sw}" stroke-linejoin="round"/>`,
+        flag:      `<path d="M6 4v16" stroke="${palette.stroke}" stroke-width="${sw}" stroke-linecap="round"/><path d="M6 5h11l-2.2 4L17 13H6z" fill="${palette.red}" stroke="${palette.red}" stroke-width="1.2" stroke-linejoin="round"/>`,
+        move:      `<path d="M3 7a1.5 1.5 0 0 1 1.5-1.5h4.8l1.8 2h8.4A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V7z" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${sw}"/><path d="M9 13h6m0 0l-2.2-2.2M15 13l-2.2 2.2" fill="none" stroke="${palette.accent}" stroke-width="1.6" stroke-linecap="round"/>`,
+        delete:    `<path d="M4.5 7h15M9 4.5h6M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${sw}" stroke-linecap="round"/><path d="M10 11v6M14 11v6" stroke="${palette.red}" stroke-width="1.4" stroke-linecap="round"/>`,
+        mailboxes: `<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l1.8 2h8.2A1.5 1.5 0 0 1 21 9.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V7.5z" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${sw}"/>`,
+        send:      `<path d="M3 11.5L21 4l-4.5 16-5-5.2L3 11.5z" fill="${palette.fill}" stroke="${palette.accent}" stroke-width="${sw}" stroke-linejoin="round"/><path d="M21 4l-9.5 10.8" stroke="${palette.accent}" stroke-width="1.4"/>`,
+        attach:    `<path d="M16.5 6.5l-7.8 7.8a2.5 2.5 0 0 0 3.5 3.5l8.2-8.2a4 4 0 0 0-5.7-5.7L6.5 12.1a5.5 5.5 0 0 0 7.8 7.8l7.2-7.2" fill="none" stroke="${palette.stroke}" stroke-width="1.6" stroke-linecap="round"/>`
+      };
+      return `<svg viewBox="0 0 24 24">${paths[id] || ''}</svg>`;
+    }
+
+    function folderSvg(name, role) {
+      const r = (role || name || '').toLowerCase();
+      if (r.includes('inbox')) return `<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" rx="2" fill="#dbeafe" stroke="#2563eb" stroke-width="1.3"/><path d="M2.5 11h4.2l1.3 2h4l1.3-2h4.2" fill="none" stroke="#2563eb" stroke-width="1.3"/></svg>`;
+      if (r.includes('draft')) return `<svg viewBox="0 0 20 20"><rect x="4" y="2.5" width="12" height="15" rx="1.5" fill="#fef3c7" stroke="#d97706" stroke-width="1.3"/><path d="M6.5 7h7M6.5 10h6M6.5 13h4" stroke="#d97706" stroke-width="1.2"/></svg>`;
+      if (r.includes('sent')) return `<svg viewBox="0 0 20 20"><path d="M2.5 9.5L17.5 3l-3.8 14-4.2-4.4z" fill="#dcfce7" stroke="#16a34a" stroke-width="1.3" stroke-linejoin="round"/></svg>`;
+      if (r.includes('archive')) return `<svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="3.5" rx="1" fill="#fef3c7" stroke="#b45309" stroke-width="1.3"/><path d="M4 7.5v8.5h12V7.5" fill="#fef3c7" stroke="#b45309" stroke-width="1.3"/></svg>`;
+      if (r.includes('spam') || r.includes('junk')) return `<svg viewBox="0 0 20 20"><path d="M10 3L2.5 16.5h15z" fill="#fee2e2" stroke="#dc2626" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 8v4M10 14.3v.6" stroke="#dc2626" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+      if (r.includes('trash') || r.includes('deleted')) return `<svg viewBox="0 0 20 20"><path d="M4 6h12M7.5 3.5h5M5.5 6l.8 10.5h7.4L14.5 6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+      return `<svg viewBox="0 0 20 20"><path d="M2.5 6a1.5 1.5 0 0 1 1.5-1.5h4.2l1.5 1.8h6.3A1.5 1.5 0 0 1 17.5 7.8v7.7a1.5 1.5 0 0 1-1.5 1.5h-12a1.5 1.5 0 0 1-1.5-1.5V6z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.3"/></svg>`;
+    }
+
+    let reqSeq = 1;
+    const pending = new Map();
+    let appSettings = {
+      theme: 'classic',
+      classicScheme: 'aluminium',
+      mode: 'light',
+      drawerSide: 'right',
+      drawerWidth: 224,
+      iconStyle: 'soft_duotone',
+      folderStyle: 'flat',
+      scrollStyle: 'blue_gel',
+      scrollArrows: 'together',
+      unreadStyle: 'pills',
+      textSize: 'medium',
+      headerLabelSize: 'medium',
+      headerLabelWeight: 'semibold',
+      toolbarIconSize: 22,
+      sidebarTextSize: 12,
+      sidebarIconSize: 15,
+      vmenuIconSize: 17,
+      vmenuTextSize: 12,
+      messageLayout: 'horizontal',
+      showSmartMailboxes: true,
+      messageZoom: 100,
+      composeZoom: 100,
+      prependSigSep: false,
+      spellCheck: true,
+      undoDelay: 5,
+      signature: '',
+      attachmentsDir: '',
+      pinePurist: false,
+      notifyNewMail: true
+    };
+    let currentSortField = 'date';
+    let currentSortAsc = false;
+    let filterDrafts = [];
+    let accounts = [];
+    let editingAccountId = 0;
+    let mailboxesByAccount = {};
+    let currentAccountId = 0;
+    let currentMailboxId = 0;
+    let currentMessages = [];
+    let selectedMessageId = 0;
+    let composeAttachments = [];
+
+    function rpc(type, payload = {}) {
+      if (!IS_NATIVE) return Promise.resolve(null);
+      return new Promise((resolve, reject) => {
+        const id = reqSeq++;
+        pending.set(id, { resolve, reject });
+        window.ipc.postMessage(JSON.stringify({ id, type, ...payload }));
+      });
+    }
+    window.__phReply = (id, ok, data, err) => {
+      const p = pending.get(id);
+      if (!p) return;
+      pending.delete(id);
+      if (ok) p.resolve(data);
+      else p.reject(new Error(err || 'Unknown error'));
+    };
+    window.__phCoreEvent = (ev) => {
+      if (!ev) return;
+      if (ev.type === 'messages_changed' && ev.mailbox_id === currentMailboxId) loadMessages(currentMailboxId);
+      else if (ev.type === 'mailboxes_changed') refreshMailboxes();
+      else if (ev.type === 'sync_status_changed') {
+        const phase = ev.status?.phase || 'idle';
+        document.getElementById('statusLeft').textContent = phase === 'syncing' ? 'Syncing…' : ('Synced · ' + new Date().toLocaleTimeString());
+      }
+    };
+    window.__phSelectMailbox = (acctId, mbId, name) => selectMailbox(acctId, mbId, name);
+    window.__phMenuCommand = (action) => {
+      switch (action) {
+        case 'about': openModal('aboutModal'); break;
+        case 'preferences': openPrefs('accounts'); break;
+        case 'add_account': loadAccountIntoForm(null); openPrefs('accounts'); break;
+        case 'compose': openCompose(); break;
+        case 'sync_all': syncAll(); break;
+        case 'reply': openReply(false); break;
+        case 'reply_all': openReply(true); break;
+        case 'forward': openForward(); break;
+        case 'archive': doMessageAction('archive'); break;
+        case 'flag': doMessageAction('flag'); break;
+        case 'delete': doMessageAction('delete'); break;
+        case 'toggle_drawer': toggleMailboxesUi(); break;
+        case 'theme_classic': updateSetting('theme', 'classic'); break;
+        case 'theme_modern': updateSetting('theme', 'modern'); break;
+        case 'theme_ultra': updateSetting('theme', 'ultra'); break;
+        case 'mode_toggle': updateSetting('mode', appSettings.mode === 'dark' ? 'light' : 'dark'); break;
+        case 'reset_vmenu': rpc('reset_vmenu'); break;
+      }
+    };
+
+    function toggleMailboxesUi() {
+      if (IS_NATIVE && appSettings.theme === 'classic') {
+        rpc('toggle_classic_drawer');
+      } else {
+        document.getElementById('sidebar').classList.toggle('hidden');
+      }
+    }
+
+    function renderToolbars() {
+      const items = [
+        { id: 'get_mail', label: 'Get Mail', fn: syncAll },
+        { id: 'archive', label: 'Archive', fn: () => doMessageAction('archive') },
+        { id: 'compose', label: 'Compose', fn: () => openCompose() },
+        { sep: true },
+        { id: 'reply', label: 'Reply', fn: () => openReply(false) },
+        { id: 'reply_all', label: 'Reply All', fn: () => openReply(true) },
+        { id: 'forward', label: 'Forward', fn: openForward },
+        { sep: true },
+        { id: 'flag', label: 'Flag', fn: () => doMessageAction('flag') },
+        { id: 'move', label: 'Move', fn: (ev) => openMovePopover(ev) },
+        { id: 'delete', label: 'Delete', fn: () => doMessageAction('delete') },
+        { id: 'mailboxes', label: 'Mailboxes', fn: toggleMailboxesUi },
+      ];
+      const tb = document.getElementById('mainToolbar');
+      tb.innerHTML = '';
+      for (const it of items) {
+        if (it.sep) {
+          const d = document.createElement('div');
+          d.className = 'tb-div';
+          tb.appendChild(d);
+        } else {
+          const b = document.createElement('button');
+          b.className = 'tb-icon-btn';
+          b.innerHTML = svgIcon(it.id) + `<span>${it.label}</span>`;
+          b.onclick = (ev) => it.fn(ev);
+          tb.appendChild(b);
+        }
+      }
+
+      const ctb = document.getElementById('composeToolbar');
+      ctb.innerHTML = '';
+      [
+        { id: 'send', label: 'Send', fn: sendCompose },
+        { id: 'attach', label: 'Attach', fn: pickComposeAttachments },
+      ].forEach(it => {
+        const b = document.createElement('button');
+        b.className = 'tb-icon-btn';
+        b.innerHTML = svgIcon(it.id) + `<span>${it.label}</span>`;
+        b.onclick = it.fn;
+        ctb.appendChild(b);
+      });
+    }
+
+    function renderIconStyleCards() {
+      const specs = [
+        { key: 'classic', label: 'Classic' },
+        { key: 'muted_editorial', label: 'Muted Editorial' },
+        { key: 'soft_duotone', label: 'Soft Duotone Tint (Default)' },
+        { key: 'architectural', label: 'Architectural Line' },
+      ];
+      const previewIds = ['get_mail', 'compose', 'reply', 'reply_all', 'forward', 'archive', 'flag', 'move', 'delete', 'mailboxes'];
+      const wrap = document.getElementById('iconStyleCards');
+      wrap.innerHTML = '';
+      for (const sp of specs) {
+        const card = document.createElement('div');
+        card.className = 'icon-opt-card' + (appSettings.iconStyle === sp.key ? ' selected' : '');
+        card.innerHTML =
+          `<label style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;cursor:pointer;">` +
+          `<input type="radio" name="pIconStyle" value="${sp.key}" ${appSettings.iconStyle === sp.key ? 'checked' : ''} /> ${sp.label}</label>` +
+          `<div class="icon-opt-strip">${previewIds.map(id => svgIcon(id, sp.key)).join('')}</div>`;
+        card.onclick = () => updateSetting('iconStyle', sp.key);
+        wrap.appendChild(card);
+      }
+    }
+
+    function applySettingsToDom() {
+      const dark = appSettings.mode === 'dark';
+      document.body.className = [
+        'theme-' + (appSettings.theme || 'classic'),
+        'scheme-' + (appSettings.classicScheme || 'aluminium'),
+        'scroll-' + (appSettings.scrollStyle || 'blue_gel'),
+        'arrows-' + (appSettings.scrollArrows || 'together'),
+        'unread-' + (appSettings.unreadStyle || 'pills'),
+        dark ? 'dark' : ''
+      ].filter(Boolean).join(' ');
+
+      // Apply all dynamic UI sizing tokens
+      const root = document.documentElement.style;
+      const textPxMap = { small: 11, medium: 12, large: 13.5, xlarge: 15 };
+      const rowPyMap = { small: 4, medium: 6, large: 7, xlarge: 9 };
+      const hdrSubjMap = { small: 13.5, medium: 15, large: 17.5 };
+      const hdrMetaMap = { small: 10.5, medium: 11.5, large: 13 };
+      const hdrWtMap = { regular: 400, semibold: 600, bold: 700 };
+      const ts = appSettings.textSize || 'medium';
+      const hs = appSettings.headerLabelSize || 'medium';
+      const hw = appSettings.headerLabelWeight || 'semibold';
+      root.setProperty('--ui-text-px', (textPxMap[ts] || 12) + 'px');
+      root.setProperty('--list-row-py', (rowPyMap[ts] || 6) + 'px');
+      root.setProperty('--hdr-subj-px', (hdrSubjMap[hs] || 15) + 'px');
+      root.setProperty('--hdr-meta-px', (hdrMetaMap[hs] || 11.5) + 'px');
+      root.setProperty('--hdr-weight', String(hdrWtMap[hw] || 600));
+      root.setProperty('--tb-icon-px', Math.max(16, Math.min(32, Number(appSettings.toolbarIconSize) || 22)) + 'px');
+      root.setProperty('--sb-text-px', Math.max(10, Math.min(18, Number(appSettings.sidebarTextSize) || 12)) + 'px');
+      root.setProperty('--sb-icon-px', Math.max(12, Math.min(24, Number(appSettings.sidebarIconSize) || 15)) + 'px');
+
+      const ws = document.getElementById('workspace');
+      ws.classList.toggle('drawer-right', appSettings.theme === 'classic' && appSettings.drawerSide === 'right');
+      document.getElementById('contentCol').classList.toggle('layout-columns', appSettings.messageLayout === 'columns');
+      // In native Windows Classic mode, Mailboxes lives in its own flyout drawer window
+      if (IS_NATIVE) {
+        document.getElementById('sidebar').classList.toggle('hidden', appSettings.theme === 'classic');
+      }
+      document.getElementById('cBody').spellcheck = appSettings.spellCheck !== false;
+      document.getElementById('bodyFrame').style.zoom = ((appSettings.messageZoom || 100) / 100).toString();
+      document.getElementById('cBody').style.fontSize = Math.round(13 * ((appSettings.composeZoom || 100) / 100)) + 'px';
+      renderToolbars();
+      renderIconStyleCards();
+      rpc('sync_theme', {
+        theme: appSettings.theme,
+        classicScheme: appSettings.classicScheme,
+        drawerSide: appSettings.drawerSide,
+        drawerWidth: Number(appSettings.drawerWidth) || 224,
+        scrollStyle: appSettings.scrollStyle,
+        scrollArrows: appSettings.scrollArrows,
+        unreadStyle: appSettings.unreadStyle,
+        sidebarTextSize: Number(appSettings.sidebarTextSize) || 12,
+        sidebarIconSize: Number(appSettings.sidebarIconSize) || 15,
+        vmenuIconSize: Number(appSettings.vmenuIconSize) || 17,
+        vmenuTextSize: Number(appSettings.vmenuTextSize) || 12,
+        dark
+      });
+    }
+
+    async function updateSetting(key, val) {
+      appSettings[key] = val;
+      applySettingsToDom();
+      syncPrefsControls();
+      await rpc('save_settings', { settings: appSettings });
+    }
+
+    function syncPrefsControls() {
+      document.querySelectorAll('input[name="pTheme"]').forEach(r => { r.checked = (r.value === appSettings.theme); });
+      document.querySelectorAll('input[name="pDrawerSide"]').forEach(r => { r.checked = (r.value === appSettings.drawerSide); });
+      document.querySelectorAll('input[name="pFolderStyle"]').forEach(r => { r.checked = (r.value === appSettings.folderStyle); });
+      document.querySelectorAll('input[name="pUnreadStyle"]').forEach(r => { r.checked = (r.value === appSettings.unreadStyle); });
+      document.getElementById('pClassicScheme').value = appSettings.classicScheme || 'aluminium';
+      document.getElementById('pMode').value = appSettings.mode || 'light';
+      document.getElementById('pScrollStyle').value = appSettings.scrollStyle || 'blue_gel';
+      document.getElementById('pScrollArrows').value = appSettings.scrollArrows || 'together';
+      document.getElementById('pTextSize').value = appSettings.textSize || 'medium';
+      document.getElementById('pHdrSize').value = appSettings.headerLabelSize || 'medium';
+      document.getElementById('pHdrWeight').value = appSettings.headerLabelWeight || 'semibold';
+      document.getElementById('pTbIconSize').value = String(appSettings.toolbarIconSize || 22);
+      document.getElementById('pMsgLayout').value = appSettings.messageLayout || 'horizontal';
+      document.getElementById('pShowSmart').checked = appSettings.showSmartMailboxes !== false;
+      document.getElementById('pSbTextSize').value = String(appSettings.sidebarTextSize || 12);
+      document.getElementById('pSbIconSize').value = String(appSettings.sidebarIconSize || 15);
+      document.getElementById('pDrawerWidth').value = String(appSettings.drawerWidth || 224);
+      document.getElementById('pVmenuIconSize').value = String(appSettings.vmenuIconSize || 17);
+      document.getElementById('pVmenuTextSize').value = String(appSettings.vmenuTextSize || 12);
+      document.getElementById('pMsgZoom').value = String(appSettings.messageZoom || 100);
+      document.getElementById('pCmpZoom').value = String(appSettings.composeZoom || 100);
+      document.getElementById('pSig').value = appSettings.signature || '';
+      document.getElementById('pPrependSep').checked = !!appSettings.prependSigSep;
+      document.getElementById('pSpellCheck').checked = appSettings.spellCheck !== false;
+      document.getElementById('pUndoDelay').value = appSettings.undoDelay ?? 5;
+      document.getElementById('pUndoDelayLbl').textContent = (appSettings.undoDelay ?? 5) + ' s';
+      document.getElementById('pAttachDir').value = appSettings.attachmentsDir || '';
+      document.getElementById('pPinePurist').checked = !!appSettings.pinePurist;
+      document.getElementById('pNotifyNew').checked = appSettings.notifyNewMail !== false;
+    }
+
+    function openModal(id) {
+      const bd = document.getElementById(id);
+      const m = bd.querySelector('.modal');
+      if (m) { m.style.position = ''; m.style.left = ''; m.style.top = ''; m.style.margin = ''; }
+      bd.classList.add('open');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    // Allow dragging About, Preferences and Compose dialogs by their header bar
+    document.querySelectorAll('.modal').forEach((modal) => {
+      const hdr = modal.querySelector('.modal-hdr');
+      if (!hdr) return;
+      hdr.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || e.target.closest('button')) return;
+        const rect = modal.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        modal.style.position = 'fixed';
+        modal.style.left = rect.left + 'px';
+        modal.style.top = rect.top + 'px';
+        modal.style.margin = '0';
+        const onMove = (ev) => {
+          const nx = Math.max(0, Math.min(window.innerWidth - 80, rect.left + (ev.clientX - startX)));
+          const ny = Math.max(0, Math.min(window.innerHeight - 40, rect.top + (ev.clientY - startY)));
+          modal.style.left = nx + 'px';
+          modal.style.top = ny + 'px';
+        };
+        const onUp = () => {
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+
+      const grip = modal.querySelector('.resize-grip');
+      if (grip) {
+        grip.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault();
+          const rect = modal.getBoundingClientRect();
+          const startX = e.clientX;
+          const startY = e.clientY;
+          modal.style.position = 'fixed';
+          modal.style.left = rect.left + 'px';
+          modal.style.top = rect.top + 'px';
+          modal.style.margin = '0';
+          modal.style.maxWidth = 'none';
+          modal.style.maxHeight = 'none';
+          const onMove = (ev) => {
+            const nw = Math.max(500, Math.min(window.innerWidth - rect.left - 8, rect.width + (ev.clientX - startX)));
+            const nh = Math.max(360, Math.min(window.innerHeight - rect.top - 8, rect.height + (ev.clientY - startY)));
+            modal.style.width = nw + 'px';
+            modal.style.height = nh + 'px';
+          };
+          const onUp = () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+          };
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onUp);
+        });
+      }
+    });
+
+    // Global Windows keyboard shortcuts (Ctrl+Q Quit, Ctrl+W Hide, Ctrl+, Prefs, Ctrl+N Compose, F5 Sync, etc.)
+    window.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'q' || e.key === 'Q')) {
+        e.preventDefault();
+        rpc('app_quit');
+        return;
+      }
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === 'w' || e.key === 'W')) {
+        e.preventDefault();
+        rpc('win_close');
+        return;
+      }
+      if (e.key === 'Escape') {
+        document.getElementById('movePopover').classList.remove('open');
+        document.querySelectorAll('.modal-backdrop.open').forEach(b => b.classList.remove('open'));
+        return;
+      }
+      if (e.ctrlKey && e.key === ',') {
+        e.preventDefault();
+        openPrefs('accounts');
+        return;
+      }
+      if (e.ctrlKey && (e.key === 'n' || e.key === 'N')) {
+        e.preventDefault();
+        openCompose();
+        return;
+      }
+      if (e.key === 'F5') {
+        e.preventDefault();
+        syncAll();
+        return;
+      }
+      if (e.ctrlKey && e.shiftKey && (e.key === 'm' || e.key === 'M')) {
+        e.preventDefault();
+        toggleMailboxesUi();
+        return;
+      }
+      const inField = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT');
+      if (inField) return;
+      if (e.ctrlKey && e.shiftKey && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); openReply(true); }
+      else if (e.ctrlKey && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); openReply(false); }
+      else if (e.ctrlKey && e.shiftKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); openForward(); }
+      else if (e.key === 'Delete') { e.preventDefault(); doMessageAction('delete'); }
+    });
+    function showPrefsTab(name) {
+      document.querySelectorAll('.prefs-pane').forEach(p => { p.style.display = 'none'; });
+      const pane = document.getElementById('tab-' + name);
+      if (pane) pane.style.display = (name === 'composing' || name === 'keys' || name === 'filters') ? 'flex' : 'block';
+      document.querySelectorAll('.prefs-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+      if (name === 'filters') loadFiltersTab();
+    }
+
+    // Interactive pane splitters (Sidebar ↔ Content and Message List ↔ Reading Pane)
+    (function initSplitters() {
+      const sbSplit = document.getElementById('sidebarSplitter');
+      const sb = document.getElementById('sidebar');
+      sbSplit.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        sbSplit.classList.add('dragging');
+        const startX = e.clientX;
+        const startW = sb.getBoundingClientRect().width;
+        const isRight = document.getElementById('workspace').classList.contains('drawer-right');
+        const onMove = (ev) => {
+          const delta = isRight ? (startX - ev.clientX) : (ev.clientX - startX);
+          const nw = Math.max(150, Math.min(380, startW + delta));
+          sb.style.width = nw + 'px';
+        };
+        const onUp = () => {
+          sbSplit.classList.remove('dragging');
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+
+      const pSplit = document.getElementById('paneSplitter');
+      const listWrap = document.getElementById('msgListWrap');
+      const col = document.getElementById('contentCol');
+      pSplit.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        pSplit.classList.add('dragging');
+        const colsMode = col.classList.contains('layout-columns');
+        const colRect = col.getBoundingClientRect();
+        const onMove = (ev) => {
+          if (colsMode) {
+            const pct = Math.max(22, Math.min(72, ((ev.clientX - colRect.left) / colRect.width) * 100));
+            listWrap.style.width = pct.toFixed(1) + '%';
+          } else {
+            const pct = Math.max(18, Math.min(78, ((ev.clientY - colRect.top) / colRect.height) * 100));
+            listWrap.style.height = pct.toFixed(1) + '%';
+          }
+        };
+        const onUp = () => {
+          pSplit.classList.remove('dragging');
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+    })();
+
+    // Message list column header sorting
+    document.querySelectorAll('#msgTableHdr span[data-sort]').forEach((hdr) => {
+      hdr.addEventListener('click', () => {
+        const f = hdr.dataset.sort;
+        if (currentSortField === f) currentSortAsc = !currentSortAsc;
+        else { currentSortField = f; currentSortAsc = (f === 'from' || f === 'subject'); }
+        document.querySelectorAll('#msgTableHdr span[data-sort]').forEach((s) => {
+          const base = s.textContent.replace(/ [▴▾]$/, '');
+          s.textContent = s.dataset.sort === currentSortField ? `${base} ${currentSortAsc ? '▴' : '▾'}` : base;
+        });
+        renderMessageList(currentMessages);
+      });
+    });
+
+    // Move-to-mailbox popover
+    function openMovePopover(ev) {
+      if (!selectedMessageId) return;
+      const pop = document.getElementById('movePopover');
+      const mbs = mailboxesByAccount[currentAccountId] || [];
+      pop.innerHTML = '';
+      if (!mbs.length) {
+        pop.innerHTML = '<div class="move-pop-item" style="color:var(--muted);">No folders available</div>';
+      } else {
+        for (const mb of mbs) {
+          const item = document.createElement('div');
+          item.className = 'move-pop-item';
+          item.textContent = mb.name;
+          item.onclick = async () => {
+            pop.classList.remove('open');
+            await rpc('core_call', {
+              method: 'perform_action',
+              params: { action: 'move', message_ids: [selectedMessageId], destination_mailbox_id: mb.id, user_confirmed: true }
+            });
+            await loadMessages(currentMailboxId);
+          };
+          pop.appendChild(item);
+        }
+      }
+      const rect = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : { left: 260, bottom: 78 };
+      pop.style.left = Math.min(window.innerWidth - 230, rect.left) + 'px';
+      pop.style.top = (rect.bottom + 4) + 'px';
+      pop.classList.add('open');
+    }
+    document.addEventListener('click', (e) => {
+      const pop = document.getElementById('movePopover');
+      if (pop.classList.contains('open') && !pop.contains(e.target) && !e.target.closest('.tb-icon-btn')) {
+        pop.classList.remove('open');
+      }
+    });
+
+    // Filters tab (1:1 with macOS core RPC filters / set_filters)
+    async function loadFiltersTab() {
+      const sel = document.getElementById('pFilterAcct');
+      sel.innerHTML = '';
+      for (const a of accounts) {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = a.config?.account_name || a.config?.email || ('Account ' + a.id);
+        sel.appendChild(opt);
+      }
+      if (!accounts.length) {
+        filterDrafts = [];
+        renderFilterRows();
+        return;
+      }
+      const acctId = parseInt(sel.value, 10);
+      if (IS_NATIVE) {
+        try {
+          const rules = await rpc('core_call', { method: 'filters', params: { account_id: acctId } });
+          filterDrafts = Array.isArray(rules) ? rules : [];
+        } catch { filterDrafts = []; }
+      }
+      renderFilterRows();
+    }
+
+    function renderFilterRows() {
+      const wrap = document.getElementById('filterRows');
+      wrap.innerHTML = '';
+      const acctId = parseInt(document.getElementById('pFilterAcct').value, 10) || 0;
+      const mbs = mailboxesByAccount[acctId] || [];
+      if (!filterDrafts.length) {
+        wrap.innerHTML = '<div class="caption" style="padding:8px 0;">No filter rules yet. Click "+ Add Rule" to create one.</div>';
+        return;
+      }
+      filterDrafts.forEach((rule, idx) => {
+        const row = document.createElement('div');
+        row.className = 'filter-row';
+        const actKind = rule.action === 'flag' ? 'flag' : (rule.action === 'mark_read' ? 'mark_read' : (rule.action && rule.action.move ? 'move' : 'flag'));
+        const mbId = (rule.action && rule.action.move) ? rule.action.move.mailbox_id : (mbs[0]?.id || 0);
+        row.innerHTML =
+          `<input type="checkbox" ${rule.enabled !== false ? 'checked' : ''} />` +
+          `<select><option value="from">From</option><option value="to">To</option><option value="subject">Subject</option></select>` +
+          `<input type="text" placeholder="contains…" />` +
+          `<select><option value="flag">Flag</option><option value="mark_read">Mark Read</option><option value="move">Move to…</option></select>` +
+          `<select style="${actKind === 'move' ? '' : 'visibility:hidden;'}"></select>` +
+          `<button class="btn" style="padding:0 6px;">×</button>`;
+        const [chk, fldSel, txtIn, actSel, mbSel, delBtn] = row.children;
+        fldSel.value = rule.field || 'from';
+        txtIn.value = rule.contains || '';
+        actSel.value = actKind;
+        for (const mb of mbs) {
+          const o = document.createElement('option');
+          o.value = mb.id;
+          o.textContent = mb.name;
+          mbSel.appendChild(o);
+        }
+        mbSel.value = String(mbId);
+        const syncRule = () => {
+          rule.enabled = chk.checked;
+          rule.field = fldSel.value;
+          rule.contains = txtIn.value;
+          mbSel.style.visibility = actSel.value === 'move' ? 'visible' : 'hidden';
+          if (actSel.value === 'move') rule.action = { move: { mailbox_id: parseInt(mbSel.value, 10) || 0 } };
+          else rule.action = actSel.value;
+        };
+        chk.onchange = fldSel.onchange = txtIn.oninput = actSel.onchange = mbSel.onchange = syncRule;
+        delBtn.onclick = () => { filterDrafts.splice(idx, 1); renderFilterRows(); };
+        wrap.appendChild(row);
+      });
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+    function formatDate(epoch) {
+      if (!epoch) return '';
+      return new Date(epoch * 1000).toLocaleDateString();
+    }
+
+    async function refreshAll() {
+      if (!IS_NATIVE) return loadPreviewFixtures();
+      try {
+        const res = await rpc('core_call', { method: 'list_accounts', params: {} });
+        accounts = Array.isArray(res) ? res : (res?.accounts || []);
+        document.getElementById('acctCountLbl').textContent = accounts.length === 1 ? '1 account' : (accounts.length + ' accounts');
+        renderPrefsAccountsList();
+        await refreshMailboxes();
+      } catch (e) {
+        document.getElementById('statusLeft').textContent = 'Core error: ' + e.message;
+      }
+    }
+
+    function renderPrefsAccountsList() {
+      const box = document.getElementById('prefsAcctList');
+      box.innerHTML = '';
+      for (const a of accounts) {
+        const row = document.createElement('div');
+        row.className = 'acct-list-row' + (a.id === editingAccountId ? ' active' : '');
+        row.textContent = a.config?.account_name || a.config?.email || ('Account ' + a.id);
+        row.onclick = () => loadAccountIntoForm(a);
+        box.appendChild(row);
+      }
+    }
+
+    function loadAccountIntoForm(a) {
+      editingAccountId = a ? a.id : 0;
+      renderPrefsAccountsList();
+      const c = a?.config || {};
+      document.getElementById('pKind').value = c.kind || 'imap';
+      document.getElementById('pAcctName').value = c.account_name || '';
+      document.getElementById('pName').value = c.display_name || '';
+      document.getElementById('pEmail').value = c.email || '';
+      document.getElementById('pInHost').value = c.incoming?.host || '';
+      document.getElementById('pInPort').value = c.incoming?.port || 993;
+      document.getElementById('pInSec').value = c.incoming?.security || 'implicit_tls';
+      document.getElementById('pSyncInterval').value = String(c.sync_interval_secs ?? 120);
+      document.getElementById('pImapPush').checked = c.imap_push !== false;
+      document.getElementById('pSmtpHost').value = c.smtp?.host || '';
+      document.getElementById('pSmtpPort').value = c.smtp?.port || 465;
+      document.getElementById('pSmtpSec').value = c.smtp?.security || 'implicit_tls';
+      document.getElementById('pUser').value = c.incoming?.username || c.email || '';
+      document.getElementById('pPass').value = '';
+    }
+
+    async function refreshMailboxes() {
+      const list = document.getElementById('mailboxList');
+      list.innerHTML = '';
+      let totalUnread = 0;
+      const drawerAccounts = [];
+      for (const acct of accounts) {
+        const acctLabel = acct.config?.account_name || acct.config?.email || ('Account ' + acct.id);
+        const hdr = document.createElement('div');
+        hdr.className = 'acct-hdr';
+        hdr.textContent = acctLabel;
+        list.appendChild(hdr);
+        const mbsRes = await rpc('core_call', { method: 'list_mailboxes', params: { account_id: acct.id } });
+        const mbs = Array.isArray(mbsRes) ? mbsRes : (mbsRes?.mailboxes || []);
+        mailboxesByAccount[acct.id] = mbs;
+        drawerAccounts.push({ id: acct.id, label: acctLabel, mailboxes: mbs });
+        for (const mb of mbs) {
+          if ((mb.role || '').toLowerCase() === 'inbox' || (mb.name || '').toLowerCase() === 'inbox') {
+            totalUnread += (mb.unread || 0);
+          }
+          const row = document.createElement('div');
+          row.className = 'mb-item' + (mb.id === currentMailboxId ? ' active' : '');
+          row.innerHTML = `<span class="mb-left">${folderSvg(mb.name, mb.role)}<span></span></span>` +
+                          (mb.unread > 0 ? `<span class="mb-badge">${mb.unread}</span>` : '');
+          row.querySelector('.mb-left span').textContent = mb.name;
+          row.onclick = () => selectMailbox(acct.id, mb.id, mb.name);
+          list.appendChild(row);
+          if (!currentMailboxId && ((mb.role || '').toLowerCase() === 'inbox' || (mb.name || '').toLowerCase() === 'inbox')) {
+            selectMailbox(acct.id, mb.id, mb.name);
+          }
+        }
+      }
+      rpc('drawer_mailboxes', { accounts: drawerAccounts, currentMailboxId });
+      rpc('vmenu_status', { syncText: 'Synced', unread: totalUnread });
+    }
+
+    async function selectMailbox(accountId, mailboxId, name) {
+      currentAccountId = accountId;
+      currentMailboxId = mailboxId;
+      document.getElementById('winTitle').textContent = name + ' — Posthutch+';
+      await loadMessages(mailboxId);
+      await refreshMailboxes();
+    }
+
+    async function loadMessages(mailboxId) {
+      const res = await rpc('core_call', {
+        method: 'message_window',
+        params: { mailbox_id: mailboxId, sort: 'date_desc', offset: 0, limit: 250 }
+      });
+      currentMessages = Array.isArray(res) ? res : (res?.messages || []);
+      renderMessageList(currentMessages);
+    }
+
+    function renderMessageList(rows) {
+      const el = document.getElementById('msgRows');
+      el.innerHTML = '';
+      document.getElementById('statusCenter').textContent = rows.length + ' messages';
+      if (!rows.length) {
+        el.innerHTML = '<div class="empty-state">No messages in this mailbox.</div>';
+        return;
+      }
+      const sorted = [...rows].sort((a, b) => {
+        let cmp = 0;
+        if (currentSortField === 'from') {
+          cmp = (a.from_name || a.from_address || '').localeCompare(b.from_name || b.from_address || '');
+        } else if (currentSortField === 'subject') {
+          cmp = (a.subject || '').localeCompare(b.subject || '');
+        } else if (currentSortField === 'size') {
+          cmp = (a.size || 0) - (b.size || 0);
+        } else {
+          cmp = (a.date || 0) - (b.date || 0);
+        }
+        return currentSortAsc ? cmp : -cmp;
+      });
+      for (const m of sorted) {
+        const div = document.createElement('div');
+        const unread = !m.flags?.seen;
+        div.className = 'msg-row' + (unread ? ' unread' : '') + (m.id === selectedMessageId ? ' selected' : '');
+        const from = m.from_name || m.from_address || '(unknown)';
+        div.innerHTML =
+          `<span>${m.flags?.flagged ? '⚑' : ''}</span>` +
+          `<span>${m.has_attachments ? '📎' : ''}</span>` +
+          `<span></span><span></span>` +
+          `<span>${formatSize(m.size)}</span>` +
+          `<span>${formatDate(m.date)}</span>`;
+        div.children[2].textContent = from;
+        div.children[3].textContent = m.subject || '(No Subject)';
+        div.onclick = () => openMessage(m.id, false);
+        el.appendChild(div);
+      }
+    }
+
+    async function openMessage(id, allowRemoteOnce) {
+      selectedMessageId = id;
+      renderMessageList(currentMessages);
+      document.getElementById('viewerEmpty').style.display = 'none';
+      document.getElementById('viewerHdr').style.display = 'block';
+      document.getElementById('bodyFrame').style.display = 'block';
+      if (!IS_NATIVE) return;
+      try {
+        const body = await rpc('core_call', {
+          method: 'message_body',
+          params: { message_id: id, allow_remote_once: !!allowRemoteOnce }
+        });
+        renderViewerBody(id, body);
+      } catch (e) {
+        document.getElementById('vSubj').textContent = 'Could not load message';
+        document.getElementById('vMeta').textContent = e.message;
+      }
+    }
+
+    function renderViewerBody(id, body) {
+      document.getElementById('vSubj').textContent = body.subject || '(No Subject)';
+      const fromStr = (body.from || []).map(a => a.name ? `${a.name} <${a.address}>` : a.address).join(', ');
+      const toStr = (body.to || []).map(a => a.name ? `${a.name} <${a.address}>` : a.address).join(', ');
+      document.getElementById('vMeta').innerHTML =
+        `<div><strong>From:</strong> <span></span></div>` +
+        `<div><strong>To:</strong> <span></span></div>` +
+        `<div><strong>Date:</strong> <span></span></div>`;
+      document.getElementById('vMeta').children[0].children[1].textContent = fromStr;
+      document.getElementById('vMeta').children[1].children[1].textContent = toStr;
+      document.getElementById('vMeta').children[2].children[1].textContent = body.date ? new Date(body.date * 1000).toLocaleString() : '';
+
+      const strip = document.getElementById('vAttach');
+      strip.innerHTML = '';
+      for (const att of (body.attachments || [])) {
+        const fname = att.filename || 'attachment';
+        const ext = (fname.split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+        const isPdf = ext === 'PDF' || (att.content_type || '').toLowerCase().includes('pdf');
+        const isImg = (att.content_type || '').toLowerCase().startsWith('image/');
+        const card = document.createElement('div');
+        card.className = 'attach-card';
+        card.title = 'Click to save ' + fname;
+        card.innerHTML =
+          `<div class="attach-icon"><div class="attach-ribbon ${isPdf ? 'pdf' : (isImg ? 'img' : '')}">${ext}</div></div>` +
+          `<div><div class="attach-name"></div><div class="attach-size">${formatSize(att.size)}</div></div>`;
+        card.querySelector('.attach-name').textContent = fname;
+        card.onclick = () => rpc('save_attachment', { message_id: id, index: att.index, filename: fname });
+        strip.appendChild(card);
+      }
+
+      const remoteBar = document.getElementById('vRemote');
+      if (body.remote_content && body.remote_content.state === 'blocked') {
+        remoteBar.style.display = 'flex';
+        document.getElementById('vRemoteText').textContent = `Remote images blocked (${body.remote_content.count || 0})`;
+      } else {
+        remoteBar.style.display = 'none';
+      }
+
+      // Use relative /cid/<id>/<cid> so Windows WebView2 serves inline images via custom protocol,
+      // and append inline previews for supported attachments (images, PDFs) just like macOS.
+      let html = (body.document_html || '').replace(/src="cid:([^"]+)"/gi, `src="/cid/${id}/$1"`);
+      const inlineAtts = (body.attachments || []).filter(a => {
+        const ct = (a.content_type || '').toLowerCase();
+        return ct.startsWith('image/') || ct === 'application/pdf';
+      });
+      if (IS_NATIVE && inlineAtts.length) {
+        const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        let block = '<hr style="margin:22px 0 14px;border:0;border-top:1px solid #d0d7e2;" />';
+        for (const att of inlineAtts) {
+          const ct = (att.content_type || '').toLowerCase();
+          const url = `/att/${id}/${att.index}`;
+          if (ct.startsWith('image/')) {
+            block += `<div style="margin:12px 0;"><div style="font-size:11px;color:#5b6778;margin-bottom:4px;">${esc(att.filename)}</div><img src="${url}" style="max-width:100%;border:1px solid #cfd6e0;border-radius:4px;" /></div>`;
+          } else if (ct === 'application/pdf') {
+            block += `<div style="margin:12px 0;"><div style="font-size:11px;color:#5b6778;margin-bottom:4px;">${esc(att.filename)}</div><embed src="${url}" type="application/pdf" style="width:100%;height:520px;border:1px solid #cfd6e0;" /></div>`;
+          }
+        }
+        html = html.includes('</body>') ? html.replace('</body>', block + '</body>') : (html + block);
+      }
+      document.getElementById('bodyFrame').srcdoc = html;
+    }
+
+    async function doMessageAction(action) {
+      if (!selectedMessageId) return;
+      await rpc('core_call', {
+        method: 'perform_action',
+        params: { action, message_ids: [selectedMessageId], destination_mailbox_id: null, user_confirmed: true }
+      });
+      await loadMessages(currentMailboxId);
+      if (action === 'delete' && currentAccountId > 0) {
+        await rpc('core_call', { method: 'sync_now', params: { account_id: currentAccountId } });
+      }
+    }
+
+    async function syncAll() {
+      document.getElementById('statusLeft').textContent = 'Syncing…';
+      for (const acct of accounts) {
+        await rpc('core_call', { method: 'sync_now', params: { account_id: acct.id } });
+      }
+    }
+
+    function updateComposeStats() {
+      const txt = document.getElementById('cBody').value;
+      const bytes = new Blob([txt]).size;
+      document.getElementById('cStats').textContent = `${(bytes / 1024).toFixed(1)} KB (${txt.length} chars)`;
+    }
+
+    function insertWrap(before, after) {
+      const ta = document.getElementById('cBody');
+      const s = ta.selectionStart, e = ta.selectionEnd;
+      const sel = ta.value.slice(s, e);
+      ta.value = ta.value.slice(0, s) + before + sel + after + ta.value.slice(e);
+      ta.focus();
+      updateComposeStats();
+    }
+    function insertPrefix(prefix) {
+      const ta = document.getElementById('cBody');
+      const s = ta.selectionStart;
+      ta.value = ta.value.slice(0, s) + prefix + ta.value.slice(s);
+      ta.focus();
+      updateComposeStats();
+    }
+
+    function renderComposeAttachments() {
+      const strip = document.getElementById('cAttachStrip');
+      strip.innerHTML = '';
+      strip.style.display = composeAttachments.length ? 'flex' : 'none';
+      composeAttachments.forEach((a, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'compose-attach-chip';
+        chip.innerHTML = `<span>📎</span><span></span><span style="color:var(--muted)">(${formatSize(a.size)})</span><button class="btn" style="height:18px;padding:0 5px;">×</button>`;
+        chip.children[1].textContent = a.filename;
+        chip.querySelector('button').onclick = () => { composeAttachments.splice(idx, 1); renderComposeAttachments(); };
+        strip.appendChild(chip);
+      });
+    }
+
+    async function pickComposeAttachments() {
+      const files = await rpc('pick_attachments');
+      if (Array.isArray(files) && files.length) {
+        composeAttachments.push(...files);
+        renderComposeAttachments();
+      }
+    }
+
+    function openCompose(prefill = {}) {
+      composeAttachments = [];
+      renderComposeAttachments();
+      const sel = document.getElementById('cFrom');
+      sel.innerHTML = '';
+      for (const a of accounts) {
+        const opt = document.createElement('option');
+        opt.value = a.id;
+        opt.textContent = a.config?.display_name ? `${a.config.display_name} <${a.config.email}>` : (a.config?.email || ('Account ' + a.id));
+        sel.appendChild(opt);
+      }
+      document.getElementById('cTo').value = prefill.to || '';
+      document.getElementById('cCc').value = prefill.cc || '';
+      document.getElementById('cBcc').value = '';
+      document.getElementById('cSubject').value = prefill.subject || '';
+      document.getElementById('cSigMode').value = 'default';
+      let body = prefill.body || '';
+      const sig = (appSettings.signature || '').trim();
+      if (sig) {
+        const sep = (appSettings.prependSigSep && !sig.startsWith('--')) ? '\n\n--\n' : '\n\n';
+        body = sep + appSettings.signature + (body ? '\n\n' + body : '');
+      }
+      document.getElementById('cBody').value = body;
+      updateComposeStats();
+      openModal('composeModal');
+    }
+
+    async function sendCompose() {
+      const acctId = parseInt(document.getElementById('cFrom').value, 10);
+      const toRaw = document.getElementById('cTo').value.trim();
+      if (!acctId || !toRaw) return alert('Recipient and account are required.');
+      const parseAddrs = (raw) => raw.split(',').map(s => ({ name: null, address: s.trim() })).filter(x => x.address);
+      const stagedIds = [];
+      for (const a of composeAttachments) {
+        const st = await rpc('core_call', { method: 'stage_attachment', params: { path: a.path, filename: a.filename } });
+        if (st?.id) stagedIds.push(st.id);
+      }
+      try {
+        await rpc('core_call', {
+          method: 'send_message',
+          params: {
+            draft: {
+              account_id: acctId,
+              to: parseAddrs(toRaw),
+              cc: parseAddrs(document.getElementById('cCc').value.trim()),
+              bcc: parseAddrs(document.getElementById('cBcc').value.trim()),
+              subject: document.getElementById('cSubject').value,
+              text_body: document.getElementById('cBody').value,
+              html_body: null,
+              in_reply_to: null,
+              references: [],
+              attachments: stagedIds
+            }
+          }
+        });
+        closeModal('composeModal');
+      } catch (e) {
+        alert('Send failed: ' + e.message);
+      }
+    }
+
+    async function openReply(all) {
+      if (!selectedMessageId) return openCompose();
+      try {
+        const d = await rpc('core_call', { method: 'reply_draft', params: { message_id: selectedMessageId, reply_all: all } });
+        openCompose({ to: (d.to || []).map(x => x.address).join(', '), subject: d.subject || '', body: d.text_body || '' });
+      } catch { openCompose(); }
+    }
+    async function openForward() {
+      if (!selectedMessageId) return openCompose();
+      try {
+        const d = await rpc('core_call', { method: 'forward_draft', params: { message_id: selectedMessageId, as_attachment: false } });
+        openCompose({ subject: d.subject || '', body: d.text_body || '' });
+      } catch { openCompose(); }
+    }
+
+    function openPrefs(tab) {
+      syncPrefsControls();
+      renderPrefsAccountsList();
+      if (accounts.length && !editingAccountId) loadAccountIntoForm(accounts[0]);
+      openModal('prefsModal');
+      showPrefsTab(tab || 'accounts');
+    }
+
+    // Instant live Appearance bindings (so changing any option updates immediately!)
+    document.querySelectorAll('input[name="pTheme"]').forEach(r => r.addEventListener('change', () => updateSetting('theme', r.value)));
+    document.querySelectorAll('input[name="pDrawerSide"]').forEach(r => r.addEventListener('change', () => updateSetting('drawerSide', r.value)));
+    document.querySelectorAll('input[name="pFolderStyle"]').forEach(r => r.addEventListener('change', () => updateSetting('folderStyle', r.value)));
+    document.querySelectorAll('input[name="pUnreadStyle"]').forEach(r => r.addEventListener('change', () => updateSetting('unreadStyle', r.value)));
+    document.getElementById('pClassicScheme').addEventListener('change', e => updateSetting('classicScheme', e.target.value));
+    document.getElementById('pMode').addEventListener('change', e => updateSetting('mode', e.target.value));
+    document.getElementById('pScrollStyle').addEventListener('change', e => updateSetting('scrollStyle', e.target.value));
+    document.getElementById('pScrollArrows').addEventListener('change', e => updateSetting('scrollArrows', e.target.value));
+    document.getElementById('pTextSize').addEventListener('change', e => updateSetting('textSize', e.target.value));
+    document.getElementById('pHdrSize').addEventListener('change', e => updateSetting('headerLabelSize', e.target.value));
+    document.getElementById('pHdrWeight').addEventListener('change', e => updateSetting('headerLabelWeight', e.target.value));
+    document.getElementById('pTbIconSize').addEventListener('input', e => updateSetting('toolbarIconSize', parseInt(e.target.value, 10) || 22));
+    document.getElementById('pMsgLayout').addEventListener('change', e => updateSetting('messageLayout', e.target.value));
+    document.getElementById('pShowSmart').addEventListener('change', e => { updateSetting('showSmartMailboxes', e.target.checked); refreshMailboxes(); });
+    document.getElementById('pSbTextSize').addEventListener('input', e => updateSetting('sidebarTextSize', parseInt(e.target.value, 10) || 12));
+    document.getElementById('pSbIconSize').addEventListener('input', e => updateSetting('sidebarIconSize', parseInt(e.target.value, 10) || 15));
+    document.getElementById('pDrawerWidth').addEventListener('input', e => updateSetting('drawerWidth', parseInt(e.target.value, 10) || 224));
+    document.getElementById('pVmenuIconSize').addEventListener('input', e => updateSetting('vmenuIconSize', parseInt(e.target.value, 10) || 17));
+    document.getElementById('pVmenuTextSize').addEventListener('input', e => updateSetting('vmenuTextSize', parseInt(e.target.value, 10) || 12));
+    document.getElementById('pMsgZoom').addEventListener('change', e => updateSetting('messageZoom', parseInt(e.target.value, 10) || 100));
+    document.getElementById('pCmpZoom').addEventListener('change', e => updateSetting('composeZoom', parseInt(e.target.value, 10) || 100));
+    document.getElementById('pFilterAcct').addEventListener('change', () => loadFiltersTab());
+    document.getElementById('btnAddFilter').onclick = () => {
+      filterDrafts.push({ enabled: true, field: 'from', contains: '', action: 'flag' });
+      renderFilterRows();
+    };
+    document.getElementById('btnSaveFilters').onclick = async () => {
+      const acctId = parseInt(document.getElementById('pFilterAcct').value, 10);
+      if (!acctId) return;
+      try {
+        await rpc('core_call', { method: 'set_filters', params: { account_id: acctId, rules: filterDrafts } });
+        document.getElementById('filterStatus').textContent = 'Filters saved.';
+      } catch (e) {
+        document.getElementById('filterStatus').textContent = 'Save failed: ' + e.message;
+      }
+    };
+    document.getElementById('pPrependSep').addEventListener('change', e => updateSetting('prependSigSep', e.target.checked));
+    document.getElementById('pSpellCheck').addEventListener('change', e => updateSetting('spellCheck', e.target.checked));
+    document.getElementById('pUndoDelay').addEventListener('input', e => {
+      document.getElementById('pUndoDelayLbl').textContent = e.target.value + ' s';
+      updateSetting('undoDelay', parseInt(e.target.value, 10));
+    });
+    document.getElementById('pPinePurist').addEventListener('change', e => updateSetting('pinePurist', e.target.checked));
+    document.getElementById('pNotifyNew').addEventListener('change', e => updateSetting('notifyNewMail', e.target.checked));
+    document.getElementById('cBody').addEventListener('input', updateComposeStats);
+
+    // Window & action buttons
+    document.getElementById('dragSpacer').addEventListener('mousedown', e => { if (e.button === 0) rpc('drag_main'); });
+    document.getElementById('winTitle').addEventListener('mousedown', e => { if (e.button === 0) rpc('drag_main'); });
+    document.getElementById('menuResetBtn').onclick = () => rpc('reset_vmenu');
+    document.getElementById('minBtn').onclick = () => rpc('win_minimize');
+    document.getElementById('maxBtn').onclick = () => rpc('win_maximize');
+    document.getElementById('closeBtn').onclick = () => rpc('win_close');
+    document.getElementById('btnAddAcct').onclick = () => { loadAccountIntoForm(null); openPrefs('accounts'); };
+    document.getElementById('btnPrefs').onclick = () => openPrefs('appearance');
+    document.getElementById('btnNewAcctForm').onclick = () => loadAccountIntoForm(null);
+    document.getElementById('btnSendMsg').onclick = sendCompose;
+    document.getElementById('btnLoadImages').onclick = () => openMessage(selectedMessageId, true);
+    document.getElementById('btnAlwaysAllow').onclick = async () => {
+      await rpc('core_call', { method: 'set_remote_content_for_sender', params: { message_id: selectedMessageId, allowed: true } });
+      openMessage(selectedMessageId, true);
+    };
+    document.getElementById('btnChooseAttachDir').onclick = async () => {
+      const dir = await rpc('choose_folder');
+      if (dir) { document.getElementById('pAttachDir').value = dir; updateSetting('attachmentsDir', dir); }
+    };
+    document.getElementById('btnResetAttachDir').onclick = () => {
+      document.getElementById('pAttachDir').value = '';
+      updateSetting('attachmentsDir', '');
+    };
+    document.getElementById('btnSavePrefs').onclick = async () => {
+      appSettings.signature = document.getElementById('pSig').value;
+      appSettings.attachmentsDir = document.getElementById('pAttachDir').value.trim();
+      applySettingsToDom();
+      await rpc('save_settings', { settings: appSettings });
+      closeModal('prefsModal');
+    };
+    document.getElementById('btnSaveAcct').onclick = async () => {
+      const kind = document.getElementById('pKind').value;
+      const email = document.getElementById('pEmail').value.trim();
+      const user = document.getElementById('pUser').value.trim() || email;
+      const pass = document.getElementById('pPass').value;
+      const inHost = document.getElementById('pInHost').value.trim();
+      const inPort = parseInt(document.getElementById('pInPort').value, 10) || 993;
+      const smtpHost = document.getElementById('pSmtpHost').value.trim();
+      const smtpPort = parseInt(document.getElementById('pSmtpPort').value, 10) || 465;
+      if (!email || !inHost) return alert('Email and Incoming Host are required.');
+      const config = {
+        kind,
+        email,
+        display_name: document.getElementById('pName').value.trim() || null,
+        account_name: document.getElementById('pAcctName').value.trim() || null,
+        incoming: { host: inHost, port: inPort, security: document.getElementById('pInSec').value || 'implicit_tls', username: user, pinned_cert_sha256: null },
+        smtp: smtpHost ? { host: smtpHost, port: smtpPort, security: document.getElementById('pSmtpSec').value || 'implicit_tls', username: user, pinned_cert_sha256: null } : null,
+        pop3_retention: { mode: 'keep_on_server' },
+        sync_interval_secs: parseInt(document.getElementById('pSyncInterval').value, 10) || 0,
+        imap_push: kind === 'imap' && document.getElementById('pImapPush').checked
+      };
+      try {
+        if (editingAccountId > 0) {
+          await rpc('core_call', { method: 'update_account', params: { account_id: editingAccountId, config } });
+          if (pass) await rpc('core_call', { method: 'set_account_password', params: { account_id: editingAccountId, password: pass } });
+        } else {
+          await rpc('core_call', { method: 'add_account', params: { config, password: pass || null } });
+        }
+        document.getElementById('pPass').value = '';
+        await refreshAll();
+      } catch (e) {
+        alert('Save Account failed: ' + e.message);
+      }
+    };
+    document.getElementById('btnRemoveAcct').onclick = async () => {
+      if (!editingAccountId) return;
+      await rpc('core_call', { method: 'remove_account', params: { account_id: editingAccountId } });
+      editingAccountId = 0;
+      await refreshAll();
+    };
+    document.getElementById('btnSyncAcctNow').onclick = async () => {
+      if (editingAccountId > 0) await rpc('core_call', { method: 'sync_now', params: { account_id: editingAccountId } });
+      else syncAll();
+    };
+    document.getElementById('searchBox').addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return;
+      const q = e.target.value.trim();
+      if (!q) return loadMessages(currentMailboxId);
+      const scopeType = document.getElementById('searchScope').value;
+      const scope = scopeType === 'all' ? { type: 'all' } : { type: 'mailbox', mailbox_id: currentMailboxId };
+      const res = await rpc('core_call', { method: 'search_messages', params: { query: q, scope, limit: 200 } });
+      const hits = Array.isArray(res) ? res : (res?.hits || []);
+      renderMessageList(hits.map(h => h.summary || h));
+    });
+
+    function loadPreviewFixtures() {
+      accounts = [{ id: 1, config: { account_name: 'Home', display_name: 'Sam Rivera', email: 'sam@example.com', kind: 'imap', incoming: { host: 'imap.example.com', port: 993 } } }];
+      document.getElementById('acctCountLbl').textContent = '1 account';
+      const list = document.getElementById('mailboxList');
+      list.innerHTML = `<div class="acct-hdr">Home</div>` +
+        [['INBOX', 'inbox', 3, true], ['Drafts', 'drafts', 0, false], ['Sent', 'sent', 0, false], ['Archive', 'archive', 0, false], ['Trash', 'trash', 6, false]]
+          .map(([n, r, u, act]) => `<div class="mb-item ${act ? 'active' : ''}"><span class="mb-left">${folderSvg(n, r)}<span>${n}</span></span>${u ? `<span class="mb-badge">${u}</span>` : ''}</div>`).join('');
+      currentMessages = [
+        { id: 1, from_name: 'Priya Raman', subject: 'Re: Quarterly planning notes', size: 14200, date: 1798640000, flags: { seen: false, flagged: false }, has_attachments: false },
+        { id: 2, from_name: 'Rudy Richardson', subject: 'Re: pKa prediction', size: 30720, date: 1798380000, flags: { seen: true, flagged: true }, has_attachments: true },
+        { id: 3, from_name: 'Chen Wei', subject: 'Trip photos & cabin receipts', size: 245760, date: 1798290000, flags: { seen: false, flagged: false }, has_attachments: true },
+      ];
+      selectedMessageId = 2;
+      renderMessageList(currentMessages);
+      document.getElementById('viewerEmpty').style.display = 'none';
+      document.getElementById('viewerHdr').style.display = 'block';
+      document.getElementById('bodyFrame').style.display = 'block';
+      renderViewerBody(2, {
+        subject: 'Re: pKa prediction',
+        from: [{ name: 'Rudy Richardson', address: 'rjrich@umich.edu' }],
+        to: [{ name: 'Sanjeeva Wijeyesakere', address: 'sanjeeva@sjwrc.com' }],
+        date: 1798380000,
+        attachments: [
+          { index: 0, filename: 'rjr001.sdf', content_type: 'chemical/x-mdl-sdfile', size: 18432 },
+          { index: 1, filename: 'pka-summary.pdf', content_type: 'application/pdf', size: 245760 }
+        ],
+        document_html: '<!DOCTYPE html><html><body style="font-family:Segoe UI,sans-serif;font-size:13px;padding:12px;"><p>Dear Sanjeeva,</p><p>Attached is the updated structure file and summary PDF.</p><p>Best,<br>Rudy</p></body></html>'
+      });
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('theme')) appSettings.theme = qs.get('theme');
+      if (qs.get('mode')) appSettings.mode = qs.get('mode');
+      applySettingsToDom();
+      if (qs.get('modal') === 'prefs') openPrefs(qs.get('tab') || 'appearance');
+      if (qs.get('modal') === 'compose') openCompose({ to: 'rudy@umich.edu', subject: 'Re: pKa prediction' });
+      if (qs.get('modal') === 'about') openModal('aboutModal');
+    }
+
+    (async function init() {
+      if (IS_NATIVE) {
+        try {
+          const s = await rpc('load_settings');
+          if (s && typeof s === 'object') appSettings = { ...appSettings, ...s };
+        } catch {}
+      }
+      applySettingsToDom();
+      await refreshAll();
+    })();
+  </script>
+</body>
+</html>

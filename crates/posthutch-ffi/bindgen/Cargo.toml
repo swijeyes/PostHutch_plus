@@ -1,0 +1,21 @@
+# Build-time tool in its own workspace (like `fuzz/`): it is never linked into
+# the app, and keeping it separate keeps its template engine (askama) out of
+# the app's lockfile. The uniffi version is pinned exactly to the one
+# `posthutch-ffi` uses, because the generated bindings must match the
+# scaffolding (ADR-0028).
+[package]
+name = "posthutch-ffi-bindgen"
+description = "Build-time tool: runs uniffi-bindgen to generate the Swift bindings for posthutch-ffi. Never linked into the app."
+version = "1.0.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/main.rs"
+
+[dependencies]
+uniffi = { version = "=0.32.2", default-features = false, features = ["cli"] }

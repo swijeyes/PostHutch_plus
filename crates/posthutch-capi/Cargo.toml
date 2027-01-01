@@ -1,0 +1,23 @@
+[package]
+name = "posthutch-capi"
+description = "C ABI wrapper around posthutch-ffi for non-Swift native shells (Qt/C++)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+tokio = { version = "1.54.1", features = ["rt-multi-thread"] }
+posthutch-core = { version = "1.0.0", path = "../posthutch-core" }
+posthutch-ffi = { version = "1.0.0", path = "../posthutch-ffi" }

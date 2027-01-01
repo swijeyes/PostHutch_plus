@@ -1,0 +1,63 @@
+# cargo-deny policy for the UniFFI bindgen build tool (its own workspace,
+# never linked into the app). Same policy as the root deny.toml plus one
+# documented advisory exception (ADR-0028). SECURITY-SENSITIVE: Opus only.
+
+[graph]
+# Evaluate the dependency graph for the platforms we actually ship.
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+all-features = true
+
+[advisories]
+# Uses the advisory DB defaults. Any unmaintained or vulnerable crate fails CI.
+version = 2
+yanked = "deny"
+ignore = [
+    # basic-toml (unmaintained): parsed at compile time by askama_derive to
+    # read askama.toml for uniffi-bindgen's own templates. Build-time tool only,
+    # never linked into the app, no untrusted input (ADR-0028).
+    { id = "RUSTSEC-2026-0374", reason = "build-time only template config parser in uniffi-bindgen" },
+]
+
+[licenses]
+version = 2
+# Permissive licences plus the project's own AGPL-3.0. Add to this list only
+# with a recorded decision; copyleft/unknown licences fail by default.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+    # The project's own crates are licensed AGPL-3.0-or-later.
+    "AGPL-3.0-or-later",
+    "AGPL-3.0-only",
+]
+confidence-threshold = 0.9
+exceptions = []
+
+[bans]
+# Fail on multiple major versions of the same crate creeping in, and keep an
+# explicit (currently empty) deny list for crates we never want.
+multiple-versions = "warn"
+wildcards = "deny"
+# Intra-workspace path dependencies have no version req; that is not a real
+# wildcard-from-crates.io risk, so allow it.
+allow-wildcard-paths = true
+deny = []
+# Crates whose repeated versions are tolerated can be listed in `skip`.
+skip = []
+skip-tree = []
+
+[sources]
+# Only crates.io and our own git sources are allowed. No arbitrary registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
