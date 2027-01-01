@@ -560,15 +560,17 @@ async fn imap_actions_are_queued_held_and_undone() {
     ));
 
     // Status reports the queue; sync of an account without a password fails
-    // closed with a typed reason (no network attempted).
+    // closed with a typed reason (no network attempted). Check `phase` on the
+    // observed event itself so a fast retry transition to `Syncing` on a slow
+    // CI runner cannot race with a subsequent `sync_status()` poll.
     core.sync_now(acct.id).unwrap();
     assert!(wait_for(&rec, |e| matches!(
         e,
-        CoreEvent::SyncStatusChanged { status } if status.failure == Some(FailureKind::MissingPassword)
+        CoreEvent::SyncStatusChanged { status }
+            if status.phase == SyncPhase::Failed
+                && status.failure == Some(FailureKind::MissingPassword)
+                && status.pending_actions >= 3
     )));
-    let s = core.sync_status(acct.id);
-    assert_eq!(s.phase, SyncPhase::Failed);
-    assert!(s.pending_actions >= 3);
     core.stop_sync(acct.id);
     drop(core);
     let _ = std::fs::remove_dir_all(dir);
